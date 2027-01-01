@@ -1,0 +1,57 @@
+name: Android CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build debug APK and Zygisk module
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform and build tools
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Zygisk module
+        run: ./gradlew :freeform-server:assembleRelease --no-daemon --stacktrace
+
+      - name: Collect build outputs
+        if: always()
+        run: |
+          mkdir -p ci-output
+          find freeform-server/build/outputs -maxdepth 4 -type f 2>/dev/null | sort || true
+
+      - name: Upload outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: baseline-outputs
+          if-no-files-found: warn
+          path: |
+            freeform-server/build/outputs/**
+            ci-output/**
