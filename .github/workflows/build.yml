@@ -31,9 +31,16 @@ jobs:
       - name: Install Android platform and build tools
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "--- preinstalled platforms ---"
           ls "$ANDROID_HOME/platforms" || true
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager --install "platforms;android-34" "build-tools;34.0.0"
+          echo "--- preinstalled build tools ---"
+          ls "$ANDROID_HOME/build-tools" || true
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 -type f -name sdkmanager | head -n 1)
+          echo "sdkmanager=$SDKMANAGER"
+          if [ ! -d "$ANDROID_HOME/platforms/android-34" ] || [ ! -d "$ANDROID_HOME/build-tools/34.0.0" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+            "$SDKMANAGER" --install "platforms;android-34" "build-tools;34.0.0"
+          fi
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
