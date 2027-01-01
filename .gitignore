@@ -15,3 +15,5 @@
 local.properties
 /app/libs/XposedBridgeAPI-89.jar
 .dsh-meow/
+/ci-output/
+.kotlin/
