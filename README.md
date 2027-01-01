@@ -9,6 +9,7 @@
 以 [Mi-Freeform](https://github.com/sunshine0523/Mi-Freeform) 为技术骨架的 Android 全局自由小窗应用；界面设计参考 [FlClash](https://github.com/concord-net/FlClash)。
 
 [![Android CI](https://github.com/starfall-miao/luo-xiaochuang/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/starfall-miao/luo-xiaochuang/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/starfall-miao/luo-xiaochuang)](https://github.com/starfall-miao/luo-xiaochuang/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
 
 </div>
@@ -22,6 +23,18 @@
 - **参数可调**：窗口宽高、渲染 DPI、小窗输入法、通知接管均可在应用内设置，改动对下一次打开的小窗生效。
 - **看得见的窗口控制**：小窗底栏提供关闭、返回、左右拖拽缩放与中间拖动把手，并保留长按全屏/挂起等原有手势。
 - **本地日志**：在应用内查看、复制、导出、清空系统端日志，方便排查模块问题。
+
+## 界面预览
+
+以下为 GitHub Actions 在 Android 14 模拟器上实际启动应用后截取的画面（应用端，未启用系统模块）：
+
+| 概览 | 应用库 | 设置 | 日志 |
+| --- | --- | --- | --- |
+| ![概览](docs/screenshots/01-home.png) | ![应用库](docs/screenshots/02-apps.png) | ![设置](docs/screenshots/03-settings.png) | ![日志](docs/screenshots/04-logs.png) |
+
+<p align="center">
+  <img src="docs/screenshots/05-home-dark.png" width="280" alt="深色模式概览" />
+</p>
 
 ## 界面
 
@@ -38,11 +51,12 @@
 
 > 本模块通过 Zygisk 注入 `system_server`，需要已启用 Zygisk 的 root 环境（Magisk、KernelSU、APatch 配合 Zygisk Next / ReZygisk 等）。不需要在 LSPosed 中勾选作用域。
 
-1. 从 [GitHub Actions](https://github.com/starfall-miao/luo-xiaochuang/actions/workflows/build.yml) 最近一次成功运行中下载构建产物 **`luo-xiaochuang-build`**：
-   - `luo-xiaochuang-debug.apk`：安装到手机的应用；
-   - `luo-xiaochuang-<版本>.zip`：刷入 Zygisk 环境的系统端模块。
+1. 从 [Releases](https://github.com/starfall-miao/luo-xiaochuang/releases) 下载最新版本：
+   - `luo-xiaochuang-vX.Y.Z-debug.apk`：安装到手机的应用；
+   - `luo-xiaochuang-vX.Y.Z-module.zip`：刷入 Zygisk 环境的系统端模块。
+   也可以从 [GitHub Actions](https://github.com/starfall-miao/luo-xiaochuang/actions/workflows/build.yml) 最近一次成功运行中下载 artifact **`luo-xiaochuang-build`**（含 `luo-xiaochuang-debug.apk` 与 `luo-xiaochuang.zip`）。
 2. 安装 APK（可用 `adb install -r luo-xiaochuang-debug.apk`，或直接点开文件安装）。
-3. 在 Magisk / KernelSU / APatch 的模块页面刷入 `luo-xiaochuang-*.zip`，确认模块已启用。
+3. 在 Magisk / KernelSU / APatch 的模块页面刷入模块 zip，确认模块已启用。
 4. 重启设备。
 5. 打开「落·小窗」：主页显示「服务运行中」即可挑选应用、打开悬浮面板。首次使用悬浮面板时按提示授予「显示在其他应用上层」。
 
@@ -105,6 +119,7 @@
 - 上游系统端的边缘侧边栏 `SideBarService` 原本被注释禁用；本版没有开放「侧边栏」开关，请使用快捷设置磁贴、助手入口或通知接管呼出面板。后续会把边缘手势重新做成可选项并补上独立开关。
 - Android 15 及以上的系统服务/DisplayManager 接口需要继续适配。
 - 目前 Actions 产出的是 debug 签名 APK；正式分发前的 release 签名与版本号策略待定。
+- 应用端已在 Android 14 模拟器完成启动与四页签冒烟验证；系统端（Zygisk 注入、虚拟显示、真实小窗）仍需在已 root 的真机上验证，E2E 结果会持续补充到本文档。
 
 ## 构建
 
@@ -117,7 +132,7 @@
 - 应用 APK：`app/build/outputs/apk/debug/app-debug.apk`
 - Zygisk 模块包：`freeform-server/build/outputs/magisk/` 下的 `.zip`
 
-默认 CI 在每次推送到 `main` 时执行同样命令，并把 APK 与模块 zip 上传为 `luo-xiaochuang-build` artifact。
+默认 CI 在每次推送到 `main` 时执行同样命令，并把 APK 与模块 zip 上传为 `luo-xiaochuang-build` artifact。`UI Smoke` 工作流可手动触发，会在 Android 14 模拟器安装 APK、切换四个页签、验证无崩溃并上传截图。推送 `v*` 标签会触发 `Release` 工作流，重新构建并发布带校验值的 GitHub Release。
 
 ## 项目结构
 
