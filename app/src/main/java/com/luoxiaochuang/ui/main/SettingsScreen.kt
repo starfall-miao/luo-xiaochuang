@@ -165,7 +165,7 @@ private fun AppearanceCard(viewModel: MainViewModel) {
         SegmentedControl(
             options = listOf("跟随系统", "浅色", "深色"),
             selectedIndex = selected,
-            onSelected = { viewModel.setThemeMode(ThemeMode.values()[it]) },
+            onSelected = { viewModel.changeThemeMode(ThemeMode.values()[it]) },
         )
         Spacer(Modifier.height(10.dp))
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
@@ -178,7 +178,7 @@ private fun AppearanceCard(viewModel: MainViewModel) {
             },
             checked = viewModel.dynamicColor,
             enabled = dynamicSupported,
-            onCheckedChange = { viewModel.setDynamicColor(it) },
+            onCheckedChange = { viewModel.changeDynamicColor(it) },
         )
     }
 }

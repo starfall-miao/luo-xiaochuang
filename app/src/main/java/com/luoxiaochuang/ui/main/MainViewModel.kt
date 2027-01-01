@@ -310,12 +310,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         preferences.saveWindowConfig(config)
     }
 
-    fun setThemeMode(mode: ThemeMode) {
+    fun changeThemeMode(mode: ThemeMode) {
         themeMode = mode
         preferences.saveThemeMode(mode)
     }
 
-    fun setDynamicColor(enabled: Boolean) {
+    fun changeDynamicColor(enabled: Boolean) {
         dynamicColor = enabled
         preferences.saveDynamicColor(enabled)
     }
