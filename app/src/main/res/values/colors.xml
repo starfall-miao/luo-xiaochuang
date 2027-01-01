@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="purple_200">#FFBB86FC</color>
-    <color name="purple_500">#FF6200EE</color>
-    <color name="purple_700">#FF3700B3</color>
-    <color name="teal_200">#FF03DAC5</color>
-    <color name="teal_700">#FF018786</color>
+    <color name="color_surface">#FFFDF9FF</color>
+    <color name="color_surface_elevated">#FFF3EFFA</color>
+    <color name="color_text">#FF1C1B22</color>
+    <color name="color_primary">#FF6857D9</color>
+    <color name="color_primary_container">#FFE7E0FF</color>
+    <color name="color_on_primary_container">#FF1E1650</color>
+    <color name="color_outline">#FFCBC4D9</color>
+    <color name="color_brand_iris">#FF6C5CE7</color>
+    <color name="color_brand_coral">#FFFF8A9A</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
-    <color name="google_grey_900">#202124</color>
-    <color name="color_text">@color/black</color>
-    <color name="color_surface">@color/white</color>
 </resources>

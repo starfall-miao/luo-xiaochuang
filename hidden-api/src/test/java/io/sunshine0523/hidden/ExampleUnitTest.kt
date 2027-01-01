@@ -1,4 +1,4 @@
-package io.sunshine0523.hidden
+package com.luoxiaochuang.hiddenapi
 
 import org.junit.Test
 

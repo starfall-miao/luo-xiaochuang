@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build debug APK and Zygisk module
+    name: Build app APK and Zygisk module
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -28,38 +28,39 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Install Android platform and build tools
+      - name: Prepare Android SDK
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
-          echo "--- preinstalled platforms ---"
           ls "$ANDROID_HOME/platforms" || true
-          echo "--- preinstalled build tools ---"
           ls "$ANDROID_HOME/build-tools" || true
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 -type f -name sdkmanager | head -n 1)
-          echo "sdkmanager=$SDKMANAGER"
-          if [ ! -d "$ANDROID_HOME/platforms/android-34" ] || [ ! -d "$ANDROID_HOME/build-tools/34.0.0" ]; then
+          if [ ! -d "$ANDROID_HOME/platforms/android-35" ] || [ ! -d "$ANDROID_HOME/build-tools/35.0.0" ]; then
             yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
-            "$SDKMANAGER" --install "platforms;android-34" "build-tools;34.0.0"
+            "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0"
           fi
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build Zygisk module
-        run: ./gradlew :freeform-server:assembleRelease --no-daemon --stacktrace
+      - name: Build debug APK and Zygisk module
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug :freeform-server:assembleRelease --no-daemon --stacktrace
 
       - name: Collect build outputs
         if: always()
         run: |
           mkdir -p ci-output
+          find app/build/outputs/apk -type f 2>/dev/null | sort || true
           find freeform-server/build/outputs -maxdepth 4 -type f 2>/dev/null | sort || true
+          cp app/build/outputs/apk/debug/app-debug.apk ci-output/luo-xiaochuang-debug.apk 2>/dev/null || true
+          find freeform-server/build/outputs -name '*.zip' -exec cp {} ci-output/ \; 2>/dev/null || true
+          ls -lh ci-output || true
 
-      - name: Upload outputs
+      - name: Upload build outputs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: baseline-outputs
+          name: luo-xiaochuang-build
           if-no-files-found: warn
-          path: |
-            freeform-server/build/outputs/**
-            ci-output/**
+          path: ci-output/*

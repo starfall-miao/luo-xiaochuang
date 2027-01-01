@@ -1,0 +1,163 @@
+package com.luoxiaochuang.ui.main
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.luoxiaochuang.ui.components.LuoBottomBar
+import com.luoxiaochuang.ui.floating.FloatingActivity
+import com.luoxiaochuang.ui.theme.LuoTheme
+
+class MainActivity : ComponentActivity() {
+    private val viewModel: MainViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        viewModel.selectTab(intent.getIntExtra(EXTRA_TAB, TAB_HOME))
+        setContent {
+            LuoTheme(themeMode = viewModel.themeMode, dynamicColor = viewModel.dynamicColor) {
+                LuoScreen(viewModel = viewModel, onOpenPanel = ::openQuickPanel)
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        viewModel.selectTab(intent.getIntExtra(EXTRA_TAB, TAB_HOME))
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.refreshService(silent = true)
+    }
+
+    private fun openQuickPanel() {
+        if (!Settings.canDrawOverlays(this)) {
+            Toast.makeText(this, "请先允许「显示在其他应用上层」", Toast.LENGTH_SHORT).show()
+            runCatching {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName"),
+                    ),
+                )
+            }
+            return
+        }
+        runCatching { startActivity(Intent(this, FloatingActivity::class.java)) }
+            .onFailure { Toast.makeText(this, "无法打开悬浮面板", Toast.LENGTH_SHORT).show() }
+    }
+
+    companion object {
+        const val EXTRA_TAB = "open_tab"
+        const val TAB_HOME = 0
+        const val TAB_APPS = 1
+        const val TAB_LOGS = 2
+        const val TAB_SETTINGS = 3
+    }
+}
+
+@Composable
+private fun LuoScreen(viewModel: MainViewModel, onOpenPanel: () -> Unit) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    val navItems = remember {
+        listOf(
+            "概览" to Icons.Rounded.Home,
+            "应用" to Icons.Rounded.Apps,
+            "日志" to Icons.Rounded.Description,
+            "设置" to Icons.Rounded.Tune,
+        )
+    }
+
+    LaunchedEffect(viewModel.message) {
+        val text = viewModel.message ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(
+            message = text,
+            withDismissAction = true,
+            duration = SnackbarDuration.Short,
+        )
+        if (viewModel.message == text) viewModel.consumeMessage()
+    }
+
+    LaunchedEffect(viewModel.selectedTab) {
+        if (viewModel.selectedTab == MainActivity.TAB_LOGS) {
+            viewModel.refreshLogs(silent = true)
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .imePadding(),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding(),
+        ) {
+            Crossfade(
+                targetState = viewModel.selectedTab,
+                animationSpec = tween(durationMillis = 180),
+                label = "LuoTabs",
+            ) { tab ->
+                when (tab) {
+                    MainActivity.TAB_APPS -> AppsScreen(viewModel)
+                    MainActivity.TAB_LOGS -> LogsScreen(viewModel)
+                    MainActivity.TAB_SETTINGS -> SettingsScreen(viewModel)
+                    else -> HomeScreen(viewModel = viewModel, onOpenPanel = onOpenPanel)
+                }
+            }
+        }
+
+        LuoBottomBar(
+            items = navItems,
+            selectedIndex = viewModel.selectedTab,
+            onSelected = { viewModel.selectTab(it) },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(start = 20.dp, end = 20.dp, bottom = 10.dp),
+        )
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(start = 16.dp, end = 16.dp, bottom = 94.dp),
+        )
+    }
+}

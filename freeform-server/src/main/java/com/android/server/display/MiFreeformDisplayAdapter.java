@@ -14,17 +14,17 @@ import android.view.SurfaceControlHidden;
 
 import java.io.PrintWriter;
 
-import io.sunshine0523.freeform.IMiFreeformDisplayCallback;
-import io.sunshine0523.freeform.util.MLog;
+import com.luoxiaochuang.ipc.ILuoWindowDisplayCallback;
+import com.luoxiaochuang.server.util.MLog;
 
 public abstract class MiFreeformDisplayAdapter extends DisplayAdapter {
     protected static final String TAG = "Mi-Freeform/MiFreeformDisplayAdapter";
     // Unique id prefix for freeform displays.
-    protected static final String UNIQUE_ID_PREFIX = "mi-freeform:";
+    protected static final String UNIQUE_ID_PREFIX = "luo-xiaochuang:";
 
     protected final ArrayMap<IBinder, FreeformDisplayDevice> mFreeformDisplayDevices =
             new ArrayMap<>();
-    protected final ArrayMap<FreeformDisplayDevice, IMiFreeformDisplayCallback> miFreeformDisplayCallbackArrayMap =
+    protected final ArrayMap<FreeformDisplayDevice, ILuoWindowDisplayCallback> miFreeformDisplayCallbackArrayMap =
             new ArrayMap<>();
 
     protected final Handler mHandler;
@@ -49,7 +49,7 @@ public abstract class MiFreeformDisplayAdapter extends DisplayAdapter {
     /**
      * Create a freeform DisplayDevice
      */
-    public abstract void createFreeformLocked(String name, IMiFreeformDisplayCallback callback,
+    public abstract void createFreeformLocked(String name, ILuoWindowDisplayCallback callback,
                                      int width, int height, int densityDpi,
                                      boolean secure, boolean ownContentOnly, boolean shouldShowSystemDecorations,
                                      Surface surface, float refreshRate, long presentationDeadlineNanos);
@@ -276,9 +276,9 @@ public abstract class MiFreeformDisplayAdapter extends DisplayAdapter {
         private static final int MSG_ON_DISPLAY_RESUMED = 1;
         private static final int MSG_ON_DISPLAY_STOPPED = 2;
 
-        private final IMiFreeformDisplayCallback mCallback;
+        private final ILuoWindowDisplayCallback mCallback;
 
-        public Callback(IMiFreeformDisplayCallback callback, Handler handler) {
+        public Callback(ILuoWindowDisplayCallback callback, Handler handler) {
             super(handler.getLooper());
             mCallback = callback;
         }

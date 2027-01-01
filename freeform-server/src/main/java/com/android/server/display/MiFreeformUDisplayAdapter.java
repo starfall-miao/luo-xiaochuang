@@ -8,7 +8,7 @@ import android.util.Log;
 import android.view.DisplayShapeHidden;
 import android.view.Surface;
 
-import io.sunshine0523.freeform.IMiFreeformDisplayCallback;
+import com.luoxiaochuang.ipc.ILuoWindowDisplayCallback;
 
 /**
  * A display adapter that provides freeform displays on behalf of applications.
@@ -33,7 +33,7 @@ public final class MiFreeformUDisplayAdapter extends MiFreeformDisplayAdapter {
     }
 
     @Override
-    public void createFreeformLocked(String name, IMiFreeformDisplayCallback callback,
+    public void createFreeformLocked(String name, ILuoWindowDisplayCallback callback,
                                      int width, int height, int densityDpi,
                                      boolean secure, boolean ownContentOnly, boolean shouldShowSystemDecorations,
                                      Surface surface, float refreshRate, long presentationDeadlineNanos) {

@@ -1,4 +1,4 @@
-import com.github.kr328.gradle.zygote.ZygoteLoader
+import com.v7878.zygisk.gradle.ZygoteLoader
 
 plugins {
     alias(libs.plugins.androidApplication)
@@ -8,7 +8,11 @@ plugins {
 }
 
 android {
-    namespace = "com.sunshine.freeform"
+    namespace = "com.luoxiaochuang.server"
+
+    defaultConfig {
+        applicationId = "com.luoxiaochuang.module"
+    }
 
     buildFeatures {
         aidl = true
@@ -19,14 +23,17 @@ android {
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
             )
         }
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
     }
 }
 
 dependencies {
-    implementation(libs.magic.library)
     implementation(libs.gson)
     implementation(projects.service)
     implementation(libs.hiddenapirefineruntime)
@@ -34,28 +41,13 @@ dependencies {
     compileOnly(libs.core.ktx)
 }
 
-zygote {
-    val moduleId = "mi-freeform"
-    val moduleName = "Mi-Freeform"
-    val moduleDescription = "Mi-Freeform"
-    val moduleAuthor = "KindBrave"
-    val moduleEntrypoint = "io.sunshine0523.freeform.ZygoteMain"
-
+zygisk {
     packages(ZygoteLoader.PACKAGE_SYSTEM_SERVER)
 
-    riru {
-        id = "riru-$moduleId".replace('-', '_')
-        name = "Riru - $moduleName"
-    }
-
-    zygisk {
-        id = "zygisk-$moduleId".replace('-', '_')
-        name = "Zygisk - $moduleName"
-    }
-
-    all {
-        author = moduleAuthor
-        description = moduleDescription
-        entrypoint = moduleEntrypoint
-    }
+    id = "luo_xiaochuang"
+    name = "落·小窗"
+    author = "starfall-miao"
+    description = "落·小窗：基于 Mi-Freeform 的全局自由小窗系统模块"
+    entrypoint = "com.luoxiaochuang.server.ZygoteMain"
+    archiveName = "luo-xiaochuang"
 }

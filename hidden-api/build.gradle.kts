@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace = "io.sunshine0523.hidden_api"
+    namespace = "com.luoxiaochuang.hiddenapi"
 }
 
 dependencies {

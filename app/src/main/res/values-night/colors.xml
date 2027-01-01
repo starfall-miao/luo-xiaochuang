@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="color_surface">#FF1B1920</color>
+    <color name="color_surface_elevated">#FF26232D</color>
+    <color name="color_text">#FFE7E0EB</color>
+    <color name="color_primary">#FFC9BFFF</color>
+    <color name="color_primary_container">#FF463A8E</color>
+    <color name="color_on_primary_container">#FFE7E0FF</color>
+    <color name="color_outline">#FF494455</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
-    <color name="color_surface">@color/google_grey_900</color>
-    <color name="color_text">@color/white</color>
 </resources>
