@@ -218,11 +218,10 @@ fun WindowStackIllustration(modifier: Modifier = Modifier) {
         val h = size.height
         val radius = CornerRadius(w * 0.10f, w * 0.10f)
         drawRoundRect(
-            color = panel,
+            color = line,
             topLeft = Offset(w * 0.06f, h * 0.08f),
             size = Size(w * 0.64f, h * 0.58f),
             cornerRadius = radius,
-            color = line,
             style = Stroke(width = 1.6.dp.toPx()),
         )
         drawRoundRect(

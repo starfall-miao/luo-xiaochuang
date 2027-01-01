@@ -45,7 +45,7 @@ jobs:
       - name: Build debug APK and Zygisk module
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleDebug :freeform-server:assembleRelease --no-daemon --stacktrace
+          ./gradlew :app:assembleDebug :freeform-server:assembleRelease --no-daemon --stacktrace --continue
 
       - name: Collect build outputs
         if: always()

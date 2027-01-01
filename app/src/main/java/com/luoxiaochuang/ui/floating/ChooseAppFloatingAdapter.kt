@@ -108,7 +108,11 @@ class ChooseAppFloatingAdapter(
         holder.appName.text = label
         holder.click.setOnClickListener {
             val intent = Intent(context, MainActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP,
+                )
                 putExtra(MainActivity.EXTRA_TAB, tab)
             }
             runCatching { context.startActivity(intent) }
