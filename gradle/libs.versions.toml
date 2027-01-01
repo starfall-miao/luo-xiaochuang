@@ -16,7 +16,6 @@ hidden-api-bypass = "4.3"
 hidden-api-refine = "4.3.0"
 gson = "2.10.1"
 room = "2.7.0"
-glide = "4.16.0"
 drawablepainter = "0.36.0"
 junit = "4.13.2"
 
@@ -53,7 +52,6 @@ hiddenapirefineannotation = { group = "dev.rikka.tools.refine", name = "annotati
 hiddenapirefineruntime = { group = "dev.rikka.tools.refine", name = "runtime", version.ref = "hidden-api-refine" }
 
 gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }
-glide = { group = "com.github.bumptech.glide", name = "glide", version.ref = "glide" }
 drawablepainter = { group = "com.google.accompanist", name = "accompanist-drawablepainter", version.ref = "drawablepainter" }
 
 [plugins]

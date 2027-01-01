@@ -137,7 +137,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             logs = withContext(Dispatchers.IO) { LuoServiceManager.getLog() }
             logsLoading = false
-            if (!silent) postMessage("日志已刷新")
+            if (!silent) {
+                postMessage(
+                    if (serviceRunning) "日志已刷新"
+                    else "小窗服务未连接，当前显示离线说明",
+                )
+            }
         }
     }
 

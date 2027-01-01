@@ -71,7 +71,6 @@ dependencies {
     compileOnly(projects.hiddenApi)
 
     implementation(projects.service)
-    implementation(libs.glide)
     implementation(libs.drawablepainter)
     implementation(libs.gson)
 
