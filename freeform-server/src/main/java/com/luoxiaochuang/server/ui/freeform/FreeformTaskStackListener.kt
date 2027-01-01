@@ -28,7 +28,7 @@ class FreeformTaskStackListener(
     var listenTaskRemoved = false
 
     companion object {
-        private const val TAG = "Mi-Freeform/FreeformTaskStackListener"
+        private const val TAG = "LuoWindow/FreeformTaskStackListener"
 
         const val PORTRAIT = 1
         const val LANDSCAPE_1 = 0

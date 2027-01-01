@@ -36,7 +36,7 @@ class FreeformNotificationListener(
     private val freeformText = userContext.resources.getString(freeformTextId)
 
     companion object {
-        private const val TAG = "Mi-Freeform/NotificationListener"
+        private const val TAG = "LuoWindow/NotificationListener"
     }
 
     override fun onListenerConnected(update: NotificationRankingUpdate?) {

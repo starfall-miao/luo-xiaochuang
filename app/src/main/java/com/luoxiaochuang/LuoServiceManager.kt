@@ -144,8 +144,9 @@ object LuoServiceManager {
 
     fun removeFreeform(freeformId: String): Boolean {
         return try {
-            service()?.removeFreeform(freeformId)
-            service() != null
+            val target = service() ?: return false
+            target.removeFreeform(freeformId)
+            true
         } catch (throwable: Throwable) {
             Log.w(TAG, "removeFreeform failed", throwable)
             false
@@ -174,8 +175,9 @@ object LuoServiceManager {
 
     fun collapseStatusBar(): Boolean {
         return try {
-            service()?.collapseStatusBar()
-            service() != null
+            val target = service() ?: return false
+            target.collapseStatusBar()
+            true
         } catch (throwable: Throwable) {
             Log.w(TAG, "collapseStatusBar failed", throwable)
             false
@@ -184,8 +186,9 @@ object LuoServiceManager {
 
     fun cancelNotification(key: String?): Boolean {
         return try {
-            service()?.cancelNotification(key)
-            service() != null
+            val target = service() ?: return false
+            target.cancelNotification(key)
+            true
         } catch (throwable: Throwable) {
             Log.w(TAG, "cancelNotification failed", throwable)
             false

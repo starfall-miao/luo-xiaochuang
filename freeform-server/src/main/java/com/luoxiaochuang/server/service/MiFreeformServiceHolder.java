@@ -25,7 +25,7 @@ import com.luoxiaochuang.server.ui.freeform.FreeformConfig;
 import com.luoxiaochuang.server.util.MLog;
 
 public class MiFreeformServiceHolder {
-    private static final String TAG = "Mi-Freeform/MiFreeformServiceManager";
+    private static final String TAG = "LuoWindow/MiFreeformServiceManager";
 
     @SuppressLint("StaticFieldLeak")
     private static MiFreeformUIService miFreeformUIService = null;

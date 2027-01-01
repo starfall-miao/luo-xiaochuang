@@ -46,6 +46,7 @@ dependencies {
     implementation(libs.lifecycle.runtime.ktx)
     implementation(libs.lifecycle.viewmodel.ktx)
     implementation(libs.activity.compose)
+    implementation(libs.activity.ktx)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.ui)

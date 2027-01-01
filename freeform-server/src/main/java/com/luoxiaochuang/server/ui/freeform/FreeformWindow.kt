@@ -48,7 +48,7 @@ class FreeformWindow(
     private val hangUpGestureListener = HangUpGestureListener(this)
 
     companion object {
-        private const val TAG = "Mi-Freeform/FreeformWindow"
+        private const val TAG = "LuoWindow/FreeformWindow"
     }
 
     init {

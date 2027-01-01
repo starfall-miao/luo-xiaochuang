@@ -15,7 +15,7 @@ import com.luoxiaochuang.server.util.MLog
 @SuppressLint("ClickableViewAccessibility")
 class SideBarTouchListener(private val sideBarWindow: SideBarWindow) {
     companion object {
-        private const val TAG = "Mi-Freeform/SideBarTouchListener"
+        private const val TAG = "LuoWindow/SideBarTouchListener"
     }
     init {
         sideBarWindow.uiHandler.post {

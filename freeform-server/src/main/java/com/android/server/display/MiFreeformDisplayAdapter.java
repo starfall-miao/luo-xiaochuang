@@ -18,7 +18,7 @@ import com.luoxiaochuang.ipc.ILuoWindowDisplayCallback;
 import com.luoxiaochuang.server.util.MLog;
 
 public abstract class MiFreeformDisplayAdapter extends DisplayAdapter {
-    protected static final String TAG = "Mi-Freeform/MiFreeformDisplayAdapter";
+    protected static final String TAG = "LuoWindow/MiFreeformDisplayAdapter";
     // Unique id prefix for freeform displays.
     protected static final String UNIQUE_ID_PREFIX = "luo-xiaochuang:";
 

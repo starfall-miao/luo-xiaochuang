@@ -20,6 +20,7 @@ import com.luoxiaochuang.data.ThemeMode
 import com.luoxiaochuang.data.WindowConfig
 import com.luoxiaochuang.room.DatabaseRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

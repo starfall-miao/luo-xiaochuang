@@ -27,7 +27,7 @@ import com.luoxiaochuang.server.util.Settings;
 
 public class MiFreeformUIService extends ILuoWindowService.Stub {
 
-    private static final String TAG = "Mi-Freeform/MiFreeformUIService";
+    private static final String TAG = "LuoWindow/MiFreeformUIService";
 
     private Context systemContext = null;
     private MiFreeformDisplayAdapter miFreeformDisplayAdapter = null;

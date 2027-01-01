@@ -15,7 +15,7 @@ class FreeformTextureView @JvmOverloads constructor(
 ) : TextureView(context, attrs) {
 
     companion object {
-        private const val TAG = "Mi-Freeform/FreeformTextureView"
+        private const val TAG = "LuoWindow/FreeformTextureView"
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {

@@ -27,7 +27,7 @@ class SideBarWindow(
     lateinit var rightView: View
 
     companion object {
-        private const val TAG = "Mi-Freeform/SideBarWindow"
+        private const val TAG = "LuoWindow/SideBarWindow"
     }
 
     init {

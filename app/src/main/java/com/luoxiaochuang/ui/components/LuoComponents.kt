@@ -222,7 +222,8 @@ fun WindowStackIllustration(modifier: Modifier = Modifier) {
             topLeft = Offset(w * 0.06f, h * 0.08f),
             size = Size(w * 0.64f, h * 0.58f),
             cornerRadius = radius,
-            style = Stroke(width = 1.6.dp.toPx(), color = line),
+            color = line,
+            style = Stroke(width = 1.6.dp.toPx()),
         )
         drawRoundRect(
             color = panel,

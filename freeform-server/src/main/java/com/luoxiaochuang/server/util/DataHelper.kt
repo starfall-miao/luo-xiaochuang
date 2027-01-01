@@ -7,7 +7,7 @@ import java.io.File
 import java.lang.StringBuilder
 
 object DataHelper {
-    private const val TAG = "Mi-Freeform/DataHelper"
+    private const val TAG = "LuoWindow/DataHelper"
     private val dataDir = File("${Environment.getDataDirectory()}/system/luo_xiaochuang")
     private val dataFile = File(dataDir, "settings.json")
     private val logFile = File(dataDir, "log.log")

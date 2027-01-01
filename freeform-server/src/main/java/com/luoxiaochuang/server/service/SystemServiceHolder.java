@@ -15,7 +15,7 @@ import com.luoxiaochuang.server.util.MLog;
 
 public class SystemServiceHolder {
 
-    private static final String TAG = "Mi-Freeform/SystemServiceHolder";
+    private static final String TAG = "LuoWindow/SystemServiceHolder";
 
     static InputManagerService inputManagerService;
     public static IActivityManager activityManager;

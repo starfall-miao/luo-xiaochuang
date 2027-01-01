@@ -53,7 +53,7 @@ class LeftViewClickListener(private val window: FreeformWindow) : View.OnClickLi
  */
 class LeftViewLongClickListener(private val window: FreeformWindow): View.OnLongClickListener {
     companion object {
-        private const val TAG = "Mi-Freeform/TouchListener"
+        private const val TAG = "LuoWindow/TouchListener"
     }
     override fun onLongClick(v: View): Boolean {
         if (null != window.freeformTaskStackListener) {

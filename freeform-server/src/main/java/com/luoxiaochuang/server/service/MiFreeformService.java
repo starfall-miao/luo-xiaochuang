@@ -9,7 +9,7 @@ import com.luoxiaochuang.ipc.ILuoWindowDisplayCallback;
 import com.luoxiaochuang.server.util.MLog;
 
 public class MiFreeformService {
-    private static final String TAG = "Mi-Freeform/MiFreeformService";
+    private static final String TAG = "LuoWindow/MiFreeformService";
 
     private MiFreeformDisplayAdapter miFreeformDisplayAdapter = null;
 
