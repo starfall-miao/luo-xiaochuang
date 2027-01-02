@@ -6,27 +6,33 @@
 
 **轻落一方，自在多窗**
 
-以 [Mi-Freeform](https://github.com/sunshine0523/Mi-Freeform) 为技术骨架的 Android 全局自由小窗应用；界面设计参考 [FlClash](https://github.com/concord-net/FlClash)。
+以 [Mi-Freeform](https://github.com/sunshine0523/Mi-Freeform) 的免 root 2.5 引擎为技术骨架的 Android 自由小窗应用：通过 Shizuku 授权，把任意应用放进虚拟显示，再以可拖动的小窗呈现；界面设计参考 [FlClash](https://github.com/concord-net/FlClash)。
 
 [![Android CI](https://github.com/starfall-miao/luo-xiaochuang/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/starfall-miao/luo-xiaochuang/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/starfall-miao/luo-xiaochuang)](https://github.com/starfall-miao/luo-xiaochuang/releases)
-[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
+[![License: GPL-3.0](https://img.shields.io/badge/License-GPL%203.0-blue.svg)](LICENSE)
 
 </div>
 
+## 免root 方案
+
+- **不需要 root，不需要刷 Zygisk 模块，也不依赖厂商 ROM 是否开放 freeform。**
+- 通过 [Shizuku](https://shizuku.rikka.app/) 获取 ADB（shell）身份；Android 11 及以上可以直接在设备内用「无线调试」启动 Shizuku。
+- 应用在本地创建 `VirtualDisplay`，由 Shizuku 用户服务以 shell 身份在虚拟显示中启动目标应用，并把触摸/返回事件注入该显示；最后用应用自身的悬浮窗展示画面。
+- 核心机制来自 Mi-Freeform 的免 root `2.5` 分支；本仓库另参考了持续维护到 `2.5.39` 的 [qpdb1234/Mi-Freeform](https://github.com/qpdb1234/Mi-Freeform) 在 Android 14 悬浮窗权限与输入注入上的修复，再把它接到落·小窗现有的 Compose 界面上。
+
+> 如果你使用 root 环境，也可以用 Sui 代替 Shizuku；但落·小窗自身不再要求 root。旧版 Zygisk 模块源码保留在仓库中，仅作历史兼容，不参与本版本的构建与发布。
+
 ## 特性
 
-- **Material You 界面**：动态取色、浅色/深色/跟随系统、大圆角卡片、渐变状态主卡、胶囊分段控件与悬浮式底部导航。
-- **一页看懂状态**：主页直接显示系统服务是否就绪、快捷应用数量、默认窗口比例与渲染密度。
-- **独立应用库**：搜索设备与工作资料中的应用，一键加入/移出快捷小窗；不再依赖已失效的旧版选择界面。
-- **快捷启动**：主页快捷应用、悬浮面板、快捷设置磁贴、默认助手入口与通知接管都可以打开小窗。
-- **参数可调**：窗口宽高、渲染 DPI、小窗输入法、通知接管均可在应用内设置，改动对下一次打开的小窗生效。
-- **看得见的窗口控制**：小窗底栏提供关闭、返回、左右拖拽缩放与中间拖动把手，并保留长按全屏/挂起等原有手势。
-- **本地日志**：在应用内查看、复制、导出、清空系统端日志，方便排查模块问题。
+- **FlClash 风格界面**：Material You 动态取色、浅色/深色/跟随系统、大圆角卡片、渐变状态主卡、胶囊分段控件与悬浮式底部导航。
+- **一页看懂状态**：首页显示 Shizuku 服务、悬浮窗权限、免root 引擎的当前状态，并按状态给出「获取 Shizuku / 授权 / 授予悬浮窗 / 打开面板」按钮。
+- **独立应用库**：搜索设备与工作资料中的应用，一键加入或移出快捷小窗。
+- **免root 小窗**：虚拟显示 + 悬浮窗；支持拖动、关闭、返回、多窗口错位排布。窗口宽度、高度、DPI 会真实应用到下一次打开的小窗。
+- **快捷入口**：主页快捷应用、悬浮面板、快捷设置磁贴、默认助手入口都可以打开面板/小窗。
+- **免root 日志**：查看 Shizuku 状态变化、`am start` 命令与输出、错误信息，并支持导出/清空。
 
 ## 界面预览
-
-以下为 GitHub Actions 在 Android 14 模拟器上实际启动应用后截取的画面（应用端，未启用系统模块）：
 
 | 概览 | 应用库 | 设置 | 日志 |
 | --- | --- | --- | --- |
@@ -36,134 +42,93 @@
   <img src="docs/screenshots/05-home-dark.png" width="280" alt="深色模式概览" />
 </p>
 
-## 界面
-
-应用包含四个页签：
-
-| 页签 | 内容 |
-| --- | --- |
-| 概览 | 服务状态主卡、连接引导、默认参数、快捷应用、常用入口 |
-| 应用 | 搜索、全部/已加入筛选、加入或移出快捷小窗、点击直接打开小窗 |
-| 日志 | 系统端输出、刷新、导出、清空 |
-| 设置 | 服务检测、主题与动态取色、窗口尺寸/DPI 预览、输入法与通知接管、关于 |
-
 ## 安装
 
-> 本模块通过 Zygisk 注入 `system_server`，需要已启用 Zygisk 的 root 环境（Magisk、KernelSU、APatch 配合 Zygisk Next / ReZygisk 等）。不需要在 LSPosed 中勾选作用域。
+### 1. 准备 Shizuku
 
-1. 从 [Releases](https://github.com/starfall-miao/luo-xiaochuang/releases) 下载最新版本：
-   - `luo-xiaochuang-vX.Y.Z-debug.apk`：安装到手机的应用；
-   - `luo-xiaochuang-vX.Y.Z-module.zip`：刷入 Zygisk 环境的系统端模块。
-   也可以从 [GitHub Actions](https://github.com/starfall-miao/luo-xiaochuang/actions/workflows/build.yml) 最近一次成功运行中下载 artifact **`luo-xiaochuang-build`**（含 `luo-xiaochuang-debug.apk` 与 `luo-xiaochuang.zip`）。
-2. 安装 APK（可用 `adb install -r luo-xiaochuang-debug.apk`，或直接点开文件安装）。
-3. 在 Magisk / KernelSU / APatch 的模块页面刷入模块 zip，确认模块已启用。
-4. 重启设备。
-5. 打开「落·小窗」：主页显示「服务运行中」即可挑选应用、打开悬浮面板。首次使用悬浮面板时按提示授予「显示在其他应用上层」。
+1. 安装 [Shizuku](https://shizuku.rikka.app/)（可从官网或应用商店获取）。
+2. 按 Shizuku 的引导启动服务：
+   - **无 root 设备**：开启开发者选项 → 无线调试 → 在 Shizuku 中通过无线调试启动（Android 11 及以上可在设备内完成）；
+   - **已 root 设备**：可在 Shizuku 中选择 root 启动，或使用 Sui；
+   - 每次重启设备后，无 root 环境通常需要重新启动一次 Shizuku。
 
-可选：
+### 2. 安装落·小窗
 
-- 在系统快捷设置编辑页添加「小窗面板」磁贴，随时呼出悬浮面板；
-- 在系统「默认数字助手」中选择「落·小窗」，通过助手手势打开面板；
-- 在设置中开启「接管通知」，从支持的通知上直接打开小窗。
-- 通过广播从自动化工具唤起指定应用：
+从 [Releases](https://github.com/starfall-miao/luo-xiaochuang/releases) 下载最新 APK 安装：
 
-  ```bash
-  adb shell am broadcast -a com.luoxiaochuang.start_freeform \
-    --es packageName PACKAGE --es activityName ACTIVITY --ei userId 0
-  ```
+```bash
+adb install -r luo-xiaochuang-v0.2.0-debug.apk
+```
+
+也可以从 [GitHub Actions](https://github.com/starfall-miao/luo-xiaochuang/actions/workflows/build.yml) 最近一次成功运行中下载 artifact `luo-xiaochuang-build`。
+
+### 3. 首次配置
+
+1. 打开「落·小窗」，在首页点「授权 Shizuku」并在 Shizuku 弹窗中允许；
+2. 点「授予悬浮窗权限」，允许「显示在其他应用上层」；
+3. 进入「应用」页挑选常用应用，回到首页点快捷应用，或点「打开小窗面板」。
+
+> 如果 Shizuku 是后来才启动的，也可以直接回到应用点「刷新」，状态会自动更新，无需重启应用。
 
 ## 兼容范围
 
-- Android 8.1 – 14（沿用上游 Mi-Freeform 系统端适配范围；当前版本在 Android 12–14 上完成主要代码路径适配，**Android 15 及以上尚未验证**）。
-- 设备需为启用 Zygisk 的 root 环境；在部分厂商 ROM 上，通知接管的跳转行为可能受推送通道限制。
-- 本仓库的 CI 会实际编译 APK 与 Zygisk 模块包；运行时仍需在真机上验证，详见「已知问题」。
+- 应用端目前通过 Android 14 模拟器的 UI Smoke（启动、四页签、深色模式、无崩溃）；`minSdk 27`，即 Android 8.1 及以上。
+- 免root 引擎的上游 2.5 分支及其维护分支在 Android 10 / 12 / 14 有真机或模拟器验证记录；**落·小窗集成后的 Shizuku 控制链路仍需在已启动 Shizuku 的真机上做端到端验证**。
+- Android 15 及以上尚未验证；部分厂商 ROM 的悬浮窗/无线调试行为可能不同。
 
-## 与 Mi-Freeform 的差异
+## 已知限制（后续计划）
 
-### 产品与界面
-
-- 应用包名、模块 ID、系统服务名、数据目录、AIDL 接口全部改名，可与原版 Mi-Freeform 同时安装而不会覆盖数据或模块：
-
-  | 项目 | 值 |
-  | --- | --- |
-  | 应用包名 | `com.luoxiaochuang` |
-  | 模块 ID | `luo_xiaochuang` |
-  | 系统服务名 | `luo_xiaochuang` |
-  | 模块数据目录 | `/data/system/luo_xiaochuang` |
-  | 日志文件 | `/data/system/luo_xiaochuang/log.log` |
-
-- 主页、应用库、日志、设置全部重写为 FlClash 风格的 Compose 界面，支持动态取色与三种主题模式。
-- 新增独立的应用选择与搜索页面；原版把 `FreeformAppActivity` 禁用、把应用选择交给外部侧边栏应用，独立安装时无法配置快捷应用。
-- 设置页不再以「服务正在运行」为打开前提，服务未连接时也能查看与调整本地窗口参数。
-- 应用图标、启动图标、小窗窗口卡片、底栏按钮、悬浮面板样式全部换成新品牌。
-
-### 行为与稳定性
-
-- **服务状态可恢复**：不再只在 `Application.onCreate` 里解析一次 binder。每次操作都会重新解析 `luo_xiaochuang` 服务；Activity 回到前台自动重检，服务重启或后启用模块后无需重启应用。
-- **应用列表不再依赖服务**：应用库直接通过 `LauncherApps` 读取本机与工作资料应用，模块未连接时也能浏览、搜索、编辑快捷应用。
-- **快捷应用去重**：Room 表增加 `(packageName, activityName, userId)` 唯一索引，插入使用 `INSERT OR IGNORE`，避免重复点击造成脏数据。
-- **悬浮面板入口修复**：面板里的「应用库」「设置」会打开新的主应用页签，不再尝试启动已删除的旧 Activity。
-- **窗口底栏可用性**：关闭、返回按钮由不可见的点击区改为可见图标；拖动条与底栏高度适当加大，并保留原有点击/长按/拖拽缩放逻辑。
-- **清理死代码**：删除空实现的 `BootReceiver`、未启用的 `SidebarService`、旧 `ServiceViewModel`、`XLog` 与依赖 `XposedBridge` 的编译依赖。
-
-### 构建
-
-- 上游依赖的 `maven.kr328.app` 已无法解析，ZygoteLoader `com.github.kr328.gradle.zygote:3.0` 与 MagicLibrary 均无法获取。
-- 系统端改用维护中的 [vova7878/ZygoteLoader](https://github.com/vova7878/ZygoteLoader)（JitPack 提交 `939adb5685`），并移除 `maven.kr328.app`；
-- MagicLibrary 的 `ServiceManagerProxy` 以 MIT 许可内联到项目中，见 `freeform-server/.../util/ServiceManagerProxy.java` 顶部说明；
-- 工具链升级为 Gradle 8.9 / AGP 8.7.3 / Kotlin 2.0.21 / Compose BOM 2024.12.01 / Room 2.7.0；构建与产物上传全部由 GitHub Actions 完成。
-
-## 已知问题（后续计划）
-
-- 上游 README 记录的「触控采样率」与「还原到默认屏幕后部分应用重载」属于系统端虚拟显示/输入注入的深层问题，本版尚未修复。
-- 上游系统端的边缘侧边栏 `SideBarService` 原本被注释禁用；本版没有开放「侧边栏」开关，请使用快捷设置磁贴、助手入口或通知接管呼出面板。后续会把边缘手势重新做成可选项并补上独立开关。
-- Android 15 及以上的系统服务/DisplayManager 接口需要继续适配。
-- 目前 Actions 产出的是 debug 签名 APK；正式分发前的 release 签名与版本号策略待定。
-- 应用端已在 Android 14 模拟器完成启动与四页签冒烟验证；系统端（Zygisk 注入、虚拟显示、真实小窗）仍需在已 root 的真机上验证，E2E 结果会持续补充到本文档。
+- 必须在设备上启动 Shizuku 并授权；无 root 环境下重启设备后通常需要手动重新启动 Shizuku。
+- 目前不包含上游维护分支的全局侧边栏、通知接管、Xposed 阻止全屏、窗口内拖拽缩放/挂起，以及独立窗口位置记忆；这些会在后续按需补齐。
+- 小窗内的输入法、剪贴板等系统级交互尚未逐项验证。
+- 修改窗口宽度/高度/DPI 只对之后打开的小窗生效；设备旋转时的窗口重排尚未适配。
+- APK 目前使用 debug 签名，正式分发前还需要配置 release 签名。
+- 旧版 Zygisk / `freeform-server` 模块保留源码作为兼容参考，但不再被应用 UI 使用，也不在默认 CI/Release 中构建。
 
 ## 构建
 
 环境：JDK 17、Android SDK Platform 35、Build-Tools 35.0.0。
 
 ```bash
-./gradlew :app:assembleDebug :freeform-server:assembleRelease --no-daemon
+./gradlew :app:assembleDebug --no-daemon
 ```
 
-- 应用 APK：`app/build/outputs/apk/debug/app-debug.apk`
-- Zygisk 模块包：`freeform-server/build/outputs/magisk/` 下的 `.zip`
+- APK：`app/build/outputs/apk/debug/app-debug.apk`
 
-默认 CI 在每次推送到 `main` 时执行同样命令，并把 APK 与模块 zip 上传为 `luo-xiaochuang-build` artifact。`UI Smoke` 工作流可手动触发，会在 Android 14 模拟器安装 APK、切换四个页签、验证无崩溃并上传截图。推送 `v*` 标签会触发 `Release` 工作流，重新构建并发布带校验值的 GitHub Release。
+CI：
+
+- **Android CI**：推送到 `main` 时构建 debug APK 并上传 `luo-xiaochuang-build` artifact。
+- **UI Smoke**：手动触发，在 Android 14 模拟器安装 APK、切换概览/应用/设置/日志、验证深色模式与 logcat 无崩溃，并上传截图。
+- **Release**：推送 `v*` 标签时构建并发布 APK 与校验值。
 
 ## 项目结构
 
-| 模块 | 作用 |
+| 路径 | 作用 |
 | --- | --- |
-| `app` | 用户界面、应用库、设置、悬浮面板、通知入口、Room 数据库 |
-| `freeform-server` | 注入 `system_server` 的 Zygisk 模块：虚拟显示、自由小窗窗口、输入注入、通知监听 |
-| `service` | 应用与系统端共享的 AIDL |
-| `hidden-api` | 编译期隐藏 API 桩（Refine） |
-| `gradle/libs.versions.toml` | 依赖与版本目录 |
+| `app/src/main/java/com/luoxiaochuang/rootless/` | 免root 引擎：Shizuku 状态机、控制服务、虚拟显示悬浮窗、输入注入 |
+| `app/src/main/java/com/luoxiaochuang/ui/` | Compose 四页签界面与主题 |
+| `app/src/main/java/com/luoxiaochuang/data/`、`room/` | 应用目录、设置存储、快捷应用数据库 |
+| `app/src/main/aidl/com/luoxiaochuang/rootless/` | 应用与 Shizuku 用户服务之间的 `IControlService` |
+| `.github/workflows/` | Android CI、UI Smoke、Release |
+| `freeform-server/`、`service/`、`hidden-api/` | 旧版 Zygisk 原型源码（默认不再构建） |
 
 ## 许可与致谢
 
-本项目继承上游以 **GPL-3.0** 发布。
+本项目以 **GPL-3.0** 发布。
 
 ```
-Copyright (C) 2021-2023 sunshine0523
-Copyright (C) 2026-2027 starfall-miao (modifications)
+Copyright (C) 2021-2023  sunshine0523
+Copyright (C) 2026       qpdb1234 (Mi-Freeform 2.5.39 maintenance fork)
+Copyright (C) 2026-2027  starfall-miao (落·小窗 modifications)
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
 the Free Software Foundation, either version 3 of the License, or
 (at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
 ```
 
-- 技术骨架：[sunshine0523/Mi-Freeform](https://github.com/sunshine0523/Mi-Freeform)（GPL-3.0）
-- 界面语言参考：[chen08209/FlClash](https://github.com/chen08209/FlClash)（GPL-3.0，仅参考视觉与交互语言，未复制其代码）
-- 系统端 Java 注入框架：[vova7878/ZygoteLoader](https://github.com/vova7878/ZygoteLoader)（MIT）
-- `ServiceManagerProxy` 改编自：[Kr328/MagicLibrary](https://github.com/Kr328/MagicLibrary)（MIT）
+- 技术骨架：[sunshine0523/Mi-Freeform](https://github.com/sunshine0523/Mi-Freeform)（免 root `main` / 2.5 系列，GPL-3.0）
+- 免root 引擎与 Android 14 修复参考：[qpdb1234/Mi-Freeform](https://github.com/qpdb1234/Mi-Freeform)（2.5.39 维护分支，GPL-3.0）
+- 权限桥接：[Shizuku](https://github.com/RikkaApps/Shizuku)
+- 界面设计参考：[chen08209/FlClash](https://github.com/chen08209/FlClash)（GPL-3.0，仅参考视觉与交互语言，未复制其代码）
+- 旧版 root 方案：[vova7878/ZygoteLoader](https://github.com/vova7878/ZygoteLoader)（MIT）、[Kr328/MagicLibrary](https://github.com/Kr328/MagicLibrary)（MIT）

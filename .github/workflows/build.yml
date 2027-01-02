@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build app APK and Zygisk module
+    name: Build debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -42,19 +42,17 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build debug APK and Zygisk module
+      - name: Build debug APK
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleDebug :freeform-server:assembleRelease --no-daemon --stacktrace --continue
+          ./gradlew :app:assembleDebug --no-daemon --stacktrace
 
       - name: Collect build outputs
         if: always()
         run: |
           mkdir -p ci-output
           find app/build/outputs/apk -type f 2>/dev/null | sort || true
-          find freeform-server/build/outputs -maxdepth 4 -type f 2>/dev/null | sort || true
           cp app/build/outputs/apk/debug/app-debug.apk ci-output/luo-xiaochuang-debug.apk 2>/dev/null || true
-          find freeform-server/build/outputs -name '*.zip' -exec cp {} ci-output/ \; 2>/dev/null || true
           ls -lh ci-output || true
 
       - name: Upload build outputs

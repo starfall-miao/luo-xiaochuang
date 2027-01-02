@@ -62,7 +62,7 @@ fun engineCopy(state: RootlessState, overlayGranted: Boolean): EngineCopy {
         )
         RootlessState.SHIZUKU_NOT_INSTALLED -> EngineCopy(
             status = "未安装 Shizuku",
-            headline = "安装 Shizuku 即可开始",
+            headline = "先安装 Shizuku",
             description = "无需 root。Android 11 及以上可在 Shizuku 内用无线调试启动。",
             primaryLabel = "获取 Shizuku",
             primaryAction = EngineAction.GET_SHIZUKU,
@@ -70,7 +70,7 @@ fun engineCopy(state: RootlessState, overlayGranted: Boolean): EngineCopy {
         )
         RootlessState.BINDING -> EngineCopy(
             status = "正在连接",
-            headline = "正在准备免root引擎",
+            headline = "正在准备引擎",
             description = "正在连接 Shizuku 控制服务，请稍候。",
             primaryLabel = "连接中…",
             primaryAction = EngineAction.NONE,
@@ -78,7 +78,7 @@ fun engineCopy(state: RootlessState, overlayGranted: Boolean): EngineCopy {
         )
         RootlessState.BIND_FAILED -> EngineCopy(
             status = "连接失败",
-            headline = "Shizuku 控制服务未就绪",
+            headline = "控制服务未就绪",
             description = "点「重新检测」重试；如果仍然失败，请在 Shizuku 中停止后重新启动。",
             primaryLabel = "重新检测",
             primaryAction = EngineAction.REFRESH,
@@ -86,7 +86,7 @@ fun engineCopy(state: RootlessState, overlayGranted: Boolean): EngineCopy {
         )
         RootlessState.UNKNOWN -> EngineCopy(
             status = "检测中",
-            headline = "正在检测免root引擎",
+            headline = "正在检测引擎",
             description = "正在检查 Shizuku 服务状态。",
             primaryLabel = "检测中…",
             primaryAction = EngineAction.NONE,
