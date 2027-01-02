@@ -80,12 +80,13 @@ jobs:
             sleep 5
             adb exec-out screencap -p > docs/screenshots/03-settings.png
 
-            bash .github/scripts/ui_tap_text.sh "个性化设置"
+            # Pixel 6 profile (1080x2400): settings entries are stable single rows.
+            adb shell input tap 400 1190
             sleep 3
             adb exec-out screencap -p > docs/screenshots/06-personalization.png
             adb shell input keyevent 4
             sleep 2
-            bash .github/scripts/ui_tap_text.sh "增强功能"
+            adb shell input tap 400 1405
             sleep 3
             adb exec-out screencap -p > docs/screenshots/07-enhancements.png
             adb shell input keyevent 4
