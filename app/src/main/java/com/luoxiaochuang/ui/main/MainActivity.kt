@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -39,20 +40,47 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.luoxiaochuang.ui.components.LuoBottomBar
 import com.luoxiaochuang.ui.floating.FloatingActivity
 import com.luoxiaochuang.ui.theme.LuoTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (!granted) {
+            Toast.makeText(
+                this,
+                "通知权限未授予：侧边栏仍可使用，但前台通知与通知接管不会显示",
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         viewModel.selectTab(intent.getIntExtra(EXTRA_TAB, TAB_HOME))
         setContent {
-            LuoTheme(themeMode = viewModel.themeMode, dynamicColor = viewModel.dynamicColor) {
+            LuoTheme(
+                themeMode = viewModel.themeMode,
+                dynamicColor = viewModel.dynamicColor,
+                seedColor = viewModel.themeColor,
+                pureBlack = viewModel.pureBlack,
+            ) {
                 LuoScreen(viewModel = viewModel, onOpenPanel = ::openQuickPanel)
+            }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.permissionRequests.collect { permission ->
+                    notificationPermissionLauncher.launch(permission)
+                }
             }
         }
     }
@@ -65,7 +93,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        viewModel.refreshEngine(silent = true)
+        viewModel.onResume()
     }
 
     private fun openQuickPanel() {
@@ -169,14 +197,22 @@ private fun LuoScreen(viewModel: MainViewModel, onOpenPanel: () -> Unit) {
                 ),
         )
 
+        val barModifier = Modifier
+            .align(Alignment.BottomCenter)
+            .navigationBarsPadding()
+            .then(
+                if (viewModel.floatingNavBar) {
+                    Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
+                } else {
+                    Modifier
+                },
+            )
         LuoBottomBar(
             items = navItems,
             selectedIndex = viewModel.selectedTab,
             onSelected = { viewModel.selectTab(it) },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, bottom = 10.dp),
+            modifier = barModifier,
+            floating = viewModel.floatingNavBar,
         )
 
             SnackbarHost(

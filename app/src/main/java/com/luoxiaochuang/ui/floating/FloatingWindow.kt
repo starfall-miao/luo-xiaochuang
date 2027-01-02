@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.LauncherApps
 import android.graphics.PixelFormat
-import android.net.Uri
 import android.os.IBinder
 import android.os.UserHandle
 import android.os.UserManager
@@ -16,6 +15,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
+import android.widget.Toast
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.luoxiaochuang.R
@@ -24,7 +24,10 @@ import com.luoxiaochuang.service.FloatingService
 import com.luoxiaochuang.utils.PackageUtils
 import com.luoxiaochuang.utils.ServiceUtils
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -47,42 +50,72 @@ class FloatingWindow(
     private val floatingViewModel = FloatingViewModel(context)
     private var allFreeFormApps: ArrayList<FreeFormAppsEntity>? = null
     private var floatingView: View? = null
-    private var floatingViewLayoutParams = WindowManager.LayoutParams()
-
-    private var serviceConnection: ServiceConnection?= null
+    private val floatingViewLayoutParams = WindowManager.LayoutParams()
+    private var adapter: ChooseAppFloatingAdapter? = null
+    private var windowsJob: Job? = null
+    private var serviceConnection: ServiceConnection? = null
     private var service: FloatingService? = null
+    private var dismissed = false
+    private var preparing = false
+
     init {
+        runCatching {
+            userManager.userProfiles.forEach {
+                userHandleMap[com.luoxiaochuang.systemapi.UserHandle.getUserId(it)] = it
+            }
+        }
         val intent = Intent(context, FloatingService::class.java)
         if (ServiceUtils.isServiceWork(context, "com.luoxiaochuang.service.FloatingService").not()) {
-            context.startService(intent)
+            // Background start may be refused depending on the caller; binding below still works.
+            runCatching { context.startService(intent) }
         }
-        serviceConnection = object : ServiceConnection {
-            override fun onServiceConnected(p0: ComponentName?, binder: IBinder) {
-                service = (binder as FloatingService.MyBinder).getService()
+        val connection = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+                if (dismissed) {
+                    unbindServiceConnection()
+                    return
+                }
+                service = (binder as? FloatingService.MyBinder)?.getService()
                 if (service?.getShowingSidebar() == true) {
-                    context.unbindService(serviceConnection!!)
+                    // The legacy panel singleton says a panel is already on screen; do not stack one.
+                    unbindServiceConnection()
+                    scope.cancel()
                 } else {
-                    userManager.userProfiles.forEach {
-                        userHandleMap[com.luoxiaochuang.systemapi.UserHandle.getUserId(it)] = it
-                    }
                     showFloatingView()
                 }
             }
 
-            override fun onServiceDisconnected(p0: ComponentName?) {
-
+            override fun onServiceDisconnected(name: ComponentName?) {
+                service = null
             }
-
         }
-        context.bindService(intent, serviceConnection!!, Context.BIND_AUTO_CREATE)
-
+        serviceConnection = connection
+        val bound = runCatching {
+            context.bindService(intent, connection, Context.BIND_AUTO_CREATE)
+        }.getOrDefault(false)
+        if (!bound) {
+            // The service is only the single-instance guard; never let it block the panel itself.
+            showFloatingView()
+        }
     }
 
     private fun showFloatingView() {
+        if (dismissed || preparing || floatingView != null) return
+        preparing = true
         scope.launch(Dispatchers.IO) {
-            allFreeFormApps = floatingViewModel.getAllFreeFormApps().first() as ArrayList<FreeFormAppsEntity>?
+            val apps = runCatching { floatingViewModel.getAllFreeFormApps().first() }.getOrNull()
+            allFreeFormApps = ArrayList(apps.orEmpty())
             withContext(Dispatchers.Main) {
-                floatingView = LayoutInflater.from(context).inflate(R.layout.view_floating, null, false)
+                if (dismissed) return@withContext
+                // Android 14: a rejected addView without overlay permission can poison the process
+                // (all later overlay windows get hidden). Check right before attaching the view.
+                if (!runCatching { Settings.canDrawOverlays(context) }.getOrDefault(false)) {
+                    Toast.makeText(context, "请先授予「显示在其他应用上层」权限", Toast.LENGTH_SHORT).show()
+                    cleanup()
+                    return@withContext
+                }
+                val view = LayoutInflater.from(context).inflate(R.layout.view_floating, null, false)
+                floatingView = view
                 floatingViewLayoutParams.apply {
                     width = WindowManager.LayoutParams.MATCH_PARENT
                     height = WindowManager.LayoutParams.MATCH_PARENT
@@ -93,67 +126,84 @@ class FloatingWindow(
                     windowAnimations = if (isLeft) R.style.FloatingViewLeftAnim else R.style.FloatingViewRightAnim
                 }
 
-                setFloatingViewContent(floatingView)
+                setFloatingViewContent(view)
 
-                //click out to remove
-                floatingView?.setOnClickListener {
-                    removeWindow()
+                // Click outside the card closes the panel.
+                view.setOnClickListener { removeWindow() }
+
+                val added = runCatching {
+                    windowManager.addView(view, floatingViewLayoutParams)
+                }.isSuccess
+                if (!added) {
+                    Toast.makeText(context, "无法显示悬浮面板", Toast.LENGTH_SHORT).show()
+                    cleanup()
+                    return@withContext
                 }
+                runCatching { service?.setShowingSidebar(true) }
+                observeRunningWindows()
+            }
+        }
+    }
 
-                runCatching {
-                    windowManager.addView(floatingView, floatingViewLayoutParams)
-                    service?.setShowingSidebar(true)
-                }.onFailure {
-                    android.widget.Toast.makeText(context, "无法显示悬浮面板", android.widget.Toast.LENGTH_SHORT).show()
+    /** Collects RootlessWindowManager.windows and feeds the panel adapter. */
+    private fun observeRunningWindows() {
+        windowsJob?.cancel()
+        windowsJob = scope.launch {
+            floatingViewModel.runningWindows().collect { windows ->
+                if (!dismissed) {
+                    adapter?.submitWindows(windows)
                 }
             }
         }
     }
 
-    private fun setFloatingViewContent(floatingView: View?) {
-        //TODO 这里有一个奇怪的事情：当下面的xml布局为google的cardview时，就会解析失败，但是用androidx的就可以
+    private fun setFloatingViewContent(root: View) {
         val recyclerAppsLayout = LayoutInflater.from(context).inflate(R.layout.view_choose_app, null, false)
         val recyclerView: RecyclerView = recyclerAppsLayout.findViewById(R.id.recycler_view)
 
-        //添加到界面
-        if (isLeft)
-            floatingView?.findViewById<LinearLayout>(R.id.recycler_view_contain_left)?.addView(recyclerAppsLayout)
-        else floatingView?.findViewById<LinearLayout>(R.id.recycler_view_contain_right)?.addView(recyclerAppsLayout)
+        if (isLeft) {
+            root.findViewById<LinearLayout>(R.id.recycler_view_contain_left)?.addView(recyclerAppsLayout)
+        } else {
+            root.findViewById<LinearLayout>(R.id.recycler_view_contain_right)?.addView(recyclerAppsLayout)
+        }
 
-        //删除已经卸载的app
+        val apps = allFreeFormApps ?: ArrayList<FreeFormAppsEntity>().also { allFreeFormApps = it }
+
+        // Drop apps that have been uninstalled since they were pinned to the panel.
         val noInstallAppsList = ArrayList<FreeFormAppsEntity>()
-        allFreeFormApps?.forEach {
+        apps.forEach {
             if (it.userId == 0) {
                 if (!PackageUtils.hasInstallThisPackage(it.packageName, context.packageManager)) {
                     noInstallAppsList.add(it)
                 }
             } else {
-                val userHandle = if (userHandleMap.containsKey(it.userId)) userHandleMap[it.userId]!! else userHandleMap[0]!!
-                if (!PackageUtils.hasInstallThisPackageWithUserId(it.packageName, launcherApps, userHandle)) {
+                val userHandle = userHandleMap[it.userId] ?: userHandleMap[0]
+                if (userHandle == null ||
+                    !PackageUtils.hasInstallThisPackageWithUserId(it.packageName, launcherApps, userHandle)
+                ) {
                     noInstallAppsList.add(it)
                 }
             }
         }
-        noInstallAppsList.forEach {
-            allFreeFormApps?.remove(it)
-        }
+        apps.removeAll(noInstallAppsList)
+        Collections.sort(apps, AppsComparable())
 
-        Collections.sort(allFreeFormApps, AppsComparable())
-
-        recyclerView.layoutManager = LinearLayoutManager(context)
-        recyclerView.adapter = ChooseAppFloatingAdapter(
+        val panelAdapter = ChooseAppFloatingAdapter(
             context,
             floatingViewModel,
-            allFreeFormApps,
-            object: ClickListener() {
+            apps,
+            object : ClickListener() {
                 override fun onClick() {
                     removeWindow()
                 }
             }
         )
+        adapter = panelAdapter
+        recyclerView.layoutManager = LinearLayoutManager(context)
+        recyclerView.adapter = panelAdapter
 
         if (noInstallAppsList.isNotEmpty()) {
-            //Delete NOT install apps from db
+            // Delete not-installed apps from the database.
             scope.launch(Dispatchers.IO) {
                 floatingViewModel.deleteNotInstall(noInstallAppsList)
             }
@@ -161,22 +211,41 @@ class FloatingWindow(
     }
 
     private fun removeWindow() {
-        runCatching {
-            windowManager.removeViewImmediate(floatingView)
-            service?.setShowingSidebar(false)
-            if (serviceConnection != null) {
-                context.unbindService(serviceConnection!!)
-            }
+        if (dismissed) return
+        cleanup()
+    }
+
+    /** Removes the overlay window and releases everything this panel registered. */
+    private fun cleanup() {
+        if (dismissed) return
+        dismissed = true
+        windowsJob?.cancel()
+        windowsJob = null
+        adapter = null
+        val view = floatingView
+        floatingView = null
+        if (view != null) {
+            runCatching { windowManager.removeViewImmediate(view) }
         }
+        runCatching { service?.setShowingSidebar(false) }
+        unbindServiceConnection()
+        scope.cancel()
+    }
+
+    private fun unbindServiceConnection() {
+        val connection = serviceConnection ?: return
+        serviceConnection = null
+        runCatching { context.unbindService(connection) }
+        service = null
     }
 
     abstract class ClickListener {
         open fun onClick() {}
     }
 
-    inner class AppsComparable: Comparator<FreeFormAppsEntity> {
+    inner class AppsComparable : Comparator<FreeFormAppsEntity> {
         override fun compare(o1: FreeFormAppsEntity?, o2: FreeFormAppsEntity?): Int {
-            return o1!!.sortNum.compareTo(o2!!.sortNum)
+            return (o1?.sortNum ?: 0).compareTo(o2?.sortNum ?: 0)
         }
     }
 }

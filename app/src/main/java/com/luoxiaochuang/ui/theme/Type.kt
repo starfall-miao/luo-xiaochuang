@@ -1,5 +1,6 @@
 package com.luoxiaochuang.ui.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
@@ -10,33 +11,46 @@ import androidx.compose.ui.unit.sp
 
 private val Sans = FontFamily.SansSerif
 
+/**
+ * Typography tuned after FlClash: a heavy page title, tight display sizes and
+ * readable small captions. Labels stay medium-weight so selected states pop
+ * without needing extra colour.
+ */
 val LuoTypography = Typography(
+    displaySmall = TextStyle(
+        fontFamily = Sans,
+        fontWeight = FontWeight.Bold,
+        fontSize = 34.sp,
+        lineHeight = 40.sp,
+        letterSpacing = (-1).sp,
+    ),
     headlineLarge = TextStyle(
         fontFamily = Sans,
         fontWeight = FontWeight.Bold,
-        fontSize = 32.sp,
-        lineHeight = 39.sp,
-        letterSpacing = (-0.6).sp,
+        fontSize = 30.sp,
+        lineHeight = 36.sp,
+        letterSpacing = (-0.7).sp,
     ),
     headlineMedium = TextStyle(
         fontFamily = Sans,
         fontWeight = FontWeight.Bold,
-        fontSize = 28.sp,
-        lineHeight = 35.sp,
-        letterSpacing = (-0.4).sp,
+        fontSize = 26.sp,
+        lineHeight = 32.sp,
+        letterSpacing = (-0.5).sp,
     ),
     headlineSmall = TextStyle(
         fontFamily = Sans,
         fontWeight = FontWeight.Bold,
-        fontSize = 24.sp,
-        lineHeight = 31.sp,
-        letterSpacing = (-0.25).sp,
+        fontSize = 22.sp,
+        lineHeight = 28.sp,
+        letterSpacing = (-0.3).sp,
     ),
     titleLarge = TextStyle(
         fontFamily = Sans,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 20.sp,
-        lineHeight = 27.sp,
+        fontSize = 19.sp,
+        lineHeight = 26.sp,
+        letterSpacing = (-0.1).sp,
     ),
     titleMedium = TextStyle(
         fontFamily = Sans,
@@ -67,7 +81,7 @@ val LuoTypography = Typography(
     ),
     labelLarge = TextStyle(
         fontFamily = Sans,
-        fontWeight = FontWeight.Medium,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
         lineHeight = 20.sp,
     ),
@@ -86,9 +100,9 @@ val LuoTypography = Typography(
 )
 
 val LuoShapes = Shapes(
-    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-    small = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-    medium = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
-    large = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
-    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(34.dp),
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(22.dp),
+    large = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(34.dp),
 )

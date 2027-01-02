@@ -3,9 +3,12 @@ package com.luoxiaochuang.ui.floating
 import android.content.Context
 import com.luoxiaochuang.data.LuoPreferences
 import com.luoxiaochuang.data.WindowConfig
+import com.luoxiaochuang.data.WindowSummary
+import com.luoxiaochuang.rootless.RootlessWindowManager
 import com.luoxiaochuang.room.DatabaseRepository
 import com.luoxiaochuang.room.FreeFormAppsEntity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * @author sunshine
@@ -27,4 +30,7 @@ class FloatingViewModel(context: Context) {
     }
 
     fun windowConfig(): WindowConfig = preferences.windowConfig()
+
+    /** Live freeform windows (shown or collapsed); collected by the panel. */
+    fun runningWindows(): StateFlow<List<WindowSummary>> = RootlessWindowManager.windows
 }

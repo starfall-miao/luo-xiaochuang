@@ -1,30 +1,45 @@
 package com.luoxiaochuang.ui.main
 
 import android.app.Application
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.luoxiaochuang.data.AppCatalog
 import com.luoxiaochuang.data.AppKey
 import com.luoxiaochuang.data.LuoPreferences
 import com.luoxiaochuang.data.MiniApp
+import com.luoxiaochuang.data.MinimizeMode
+import com.luoxiaochuang.data.ScaleMode
+import com.luoxiaochuang.data.SettingsBackup
 import com.luoxiaochuang.data.ThemeMode
+import com.luoxiaochuang.data.WindowAction
 import com.luoxiaochuang.data.WindowConfig
+import com.luoxiaochuang.data.WindowPlacement
+import com.luoxiaochuang.data.WindowSummary
 import com.luoxiaochuang.room.DatabaseRepository
 import com.luoxiaochuang.rootless.RootlessEngine
 import com.luoxiaochuang.rootless.RootlessOpenResult
 import com.luoxiaochuang.rootless.RootlessState
 import com.luoxiaochuang.rootless.RootlessWindowManager
+import com.luoxiaochuang.service.SidebarService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.max
@@ -33,7 +48,7 @@ import kotlin.math.roundToInt
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = DatabaseRepository(application)
-    private val preferences = LuoPreferences(application)
+    private var preferences = LuoPreferences(application)
 
     val screenShortPx: Int = preferences.screenShortPx
     val screenLongPx: Int = preferences.screenLongPx
@@ -62,8 +77,79 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var message by mutableStateOf<String?>(null)
         private set
 
+    // Appearance / personalization
+    var themeColor by mutableIntStateOf(preferences.themeColor())
+        private set
+    var pureBlack by mutableStateOf(preferences.pureBlack())
+        private set
+    var floatingNavBar by mutableStateOf(preferences.floatingNavBar())
+        private set
+    var windowCornerRadiusDp by mutableIntStateOf(preferences.windowCornerRadiusDp())
+        private set
+    var windowOpacity by mutableStateOf(preferences.windowOpacity())
+        private set
+
+    // Window behaviour
+    var windowPlacement by mutableStateOf(preferences.windowPlacement())
+        private set
+    var topBarActions by mutableStateOf(
+        List(3) { preferences.topBarAction(it) },
+    )
+        private set
+    var bottomDoubleTap by mutableStateOf(preferences.bottomDoubleTapAction())
+        private set
+    var dotScaleMode by mutableStateOf(preferences.dotScaleMode())
+        private set
+    var cornerScaleMode by mutableStateOf(preferences.cornerScaleMode())
+        private set
+    var minimizeMode by mutableStateOf(preferences.minimizeMode())
+        private set
+    var miniBallSizeDp by mutableIntStateOf(preferences.miniBallSizeDp())
+        private set
+    var miniBallTransparency by mutableIntStateOf(preferences.miniBallTransparency())
+        private set
+
+    // Global sidebar
+    var sidebarEnabled by mutableStateOf(preferences.sidebarEnabled())
+        private set
+    var sidebarSide by mutableIntStateOf(preferences.sidebarSide())
+        private set
+    var sidebarLengthDp by mutableIntStateOf(preferences.sidebarLengthDp())
+        private set
+    var sidebarWidthDp by mutableIntStateOf(preferences.sidebarWidthDp())
+        private set
+    var sidebarPosXDp by mutableIntStateOf(preferences.sidebarPosXDp())
+        private set
+    var sidebarPosYDp by mutableIntStateOf(preferences.sidebarPosYDp())
+        private set
+    var sidebarLockX by mutableStateOf(preferences.sidebarLockX())
+        private set
+    var sidebarLockY by mutableStateOf(preferences.sidebarLockY())
+        private set
+    var sidebarTransparency by mutableIntStateOf(preferences.sidebarTransparency())
+        private set
+
+    // Notification takeover
+    var notifyTakeover by mutableStateOf(preferences.notifyTakeoverEnabled())
+        private set
+    var notifyPackages by mutableStateOf(preferences.notifyPackages())
+        private set
+    var notificationAccessGranted by mutableStateOf(false)
+        private set
+
+    // Live freeform windows (shown or collapsed)
+    var runningWindows by mutableStateOf<List<WindowSummary>>(emptyList())
+        private set
+
+    private val _permissionRequests = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val permissionRequests: SharedFlow<String> = _permissionRequests.asSharedFlow()
+    private var notificationPermissionAsked = false
+
     val enabledApps: List<MiniApp>
         get() = apps.filter { it.key in selectedKeys }
+
+    val runningWindowCount: Int
+        get() = runningWindows.size
 
     val widthPercent: Float
         get() = windowConfig.widthPx.toFloat() / screenShortPx * 100f
@@ -90,8 +176,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             RootlessEngine.events.collect { postMessage(it) }
         }
+        viewModelScope.launch {
+            RootlessWindowManager.windows.collect { runningWindows = it }
+        }
         loadApps()
         refreshEngine(silent = true)
+        refreshNotificationAccess()
+        syncSidebarService()
     }
 
     fun selectTab(index: Int) {
@@ -127,6 +218,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!silent) {
             postMessage("当前状态：${engineCopy(rootlessState, overlayGranted).status}")
         }
+    }
+
+    /** Called whenever the hosting activity resumes. */
+    fun onResume() {
+        refreshEngine(silent = true)
+        refreshNotificationAccess()
+        syncSidebarService()
     }
 
     fun requestOverlayPermission() {
@@ -283,5 +381,274 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun changeDynamicColor(enabled: Boolean) {
         dynamicColor = enabled
         preferences.saveDynamicColor(enabled)
+    }
+
+    // ---------------------------------------------------------------------
+    // Personalization
+    // ---------------------------------------------------------------------
+
+    fun changeThemeColor(color: Int) {
+        themeColor = color
+        dynamicColor = false
+        preferences.saveThemeColor(color)
+        preferences.saveDynamicColor(false)
+    }
+
+    fun changePureBlack(enabled: Boolean) {
+        pureBlack = enabled
+        preferences.savePureBlack(enabled)
+    }
+
+    fun changeFloatingNavBar(enabled: Boolean) {
+        floatingNavBar = enabled
+        preferences.saveFloatingNavBar(enabled)
+    }
+
+    fun setWindowCornerRadiusDp(value: Int) {
+        val coerced = value.coerceIn(0, 36)
+        windowCornerRadiusDp = coerced
+        preferences.saveWindowCornerRadiusDp(coerced)
+    }
+
+    fun setWindowOpacity(value: Float) {
+        val coerced = value.coerceIn(0.4f, 1f)
+        windowOpacity = coerced
+        preferences.saveWindowOpacity(coerced)
+    }
+
+    // ---------------------------------------------------------------------
+    // Window behaviour
+    // ---------------------------------------------------------------------
+
+    fun setWindowPlacement(placement: WindowPlacement) {
+        windowPlacement = placement
+        preferences.saveWindowPlacement(placement)
+    }
+
+    fun setTopBarAction(slot: Int, action: WindowAction) {
+        if (slot !in 0..2) return
+        preferences.saveTopBarAction(slot, action)
+        topBarActions = List(3) { preferences.topBarAction(it) }
+    }
+
+    fun setBottomDoubleTapAction(action: WindowAction) {
+        bottomDoubleTap = action
+        preferences.saveBottomDoubleTapAction(action)
+    }
+
+    fun setDotScaleMode(mode: ScaleMode) {
+        dotScaleMode = mode
+        preferences.saveDotScaleMode(mode)
+    }
+
+    fun setCornerScaleMode(mode: ScaleMode) {
+        cornerScaleMode = mode
+        preferences.saveCornerScaleMode(mode)
+    }
+
+    fun setMinimizeMode(mode: MinimizeMode) {
+        minimizeMode = mode
+        preferences.saveMinimizeMode(mode)
+    }
+
+    fun setMiniBallSizeDp(value: Int) {
+        val coerced = value.coerceIn(32, 96)
+        miniBallSizeDp = coerced
+        preferences.saveMiniBallSizeDp(coerced)
+    }
+
+    fun setMiniBallTransparency(value: Int) {
+        val coerced = value.coerceIn(0, 10)
+        miniBallTransparency = coerced
+        preferences.saveMiniBallTransparency(coerced)
+    }
+
+    // ---------------------------------------------------------------------
+    // Global sidebar
+    // ---------------------------------------------------------------------
+
+    fun setSidebarEnabled(enabled: Boolean) {
+        sidebarEnabled = enabled
+        preferences.saveSidebarEnabled(enabled)
+        if (enabled && !overlayGranted) {
+            postMessage("已开启全局侧边栏，还需授予「显示在其他应用上层」权限")
+        }
+        if (enabled) requestNotificationPermissionIfNeeded()
+        syncSidebarService()
+    }
+
+    fun setSidebarSide(side: Int) {
+        val normalized = if (side < 0) -1 else 1
+        sidebarSide = normalized
+        preferences.saveSidebarSide(normalized)
+    }
+
+    fun setSidebarLengthDp(value: Int) {
+        val coerced = value.coerceIn(24, 480)
+        sidebarLengthDp = coerced
+        preferences.saveSidebarLengthDp(coerced)
+    }
+
+    fun setSidebarWidthDp(value: Int) {
+        val coerced = value.coerceIn(2, 48)
+        sidebarWidthDp = coerced
+        preferences.saveSidebarWidthDp(coerced)
+    }
+
+    fun setSidebarPosXDp(value: Int) {
+        val coerced = value.coerceIn(0, 240)
+        sidebarPosXDp = coerced
+        preferences.saveSidebarPosXDp(coerced)
+    }
+
+    fun setSidebarPosYDp(value: Int) {
+        val coerced = value.coerceIn(-480, 480)
+        sidebarPosYDp = coerced
+        preferences.saveSidebarPosYDp(coerced)
+    }
+
+    fun setSidebarLockX(locked: Boolean) {
+        sidebarLockX = locked
+        preferences.saveSidebarLockX(locked)
+    }
+
+    fun setSidebarLockY(locked: Boolean) {
+        sidebarLockY = locked
+        preferences.saveSidebarLockY(locked)
+    }
+
+    fun setSidebarTransparency(value: Int) {
+        val coerced = value.coerceIn(0, 10)
+        sidebarTransparency = coerced
+        preferences.saveSidebarTransparency(coerced)
+    }
+
+    /** Starts or stops the foreground sidebar handle service according to the current settings. */
+    fun syncSidebarService() {
+        runCatching { SidebarService.sync(getApplication<Application>()) }
+    }
+
+    // ---------------------------------------------------------------------
+    // Notification takeover
+    // ---------------------------------------------------------------------
+
+    fun refreshNotificationAccess() {
+        notificationAccessGranted = runCatching {
+            val app = getApplication<Application>()
+            NotificationManagerCompat.getEnabledListenerPackages(app).contains(app.packageName)
+        }.getOrDefault(false)
+        if (notificationAccessGranted && notifyTakeover) requestNotificationPermissionIfNeeded()
+    }
+
+    fun openNotificationAccessSettings() {
+        val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { getApplication<Application>().startActivity(intent) }
+            .onFailure { postMessage("无法打开通知使用权页面，请到系统设置中手动开启") }
+    }
+
+    fun setNotifyTakeoverEnabled(enabled: Boolean) {
+        notifyTakeover = enabled
+        preferences.saveNotifyTakeoverEnabled(enabled)
+        refreshNotificationAccess()
+        if (enabled && !notificationAccessGranted) {
+            postMessage("已开启通知接管，还需允许「通知使用权」")
+            openNotificationAccessSettings()
+        } else if (enabled) {
+            requestNotificationPermissionIfNeeded()
+        }
+    }
+
+    /** Asks the hosting activity for POST_NOTIFICATIONS once, only after an explicit opt-in. */
+    private fun requestNotificationPermissionIfNeeded() {
+        if (notificationPermissionAsked || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val app = getApplication<Application>()
+        val granted = ContextCompat.checkSelfPermission(
+            app,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) return
+        notificationPermissionAsked = true
+        _permissionRequests.tryEmit(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    fun setNotifyPackage(packageName: String, enabled: Boolean) {
+        preferences.setNotifyPackage(packageName, enabled)
+        notifyPackages = preferences.notifyPackages()
+    }
+
+    fun toggleNotifyPackage(packageName: String) {
+        setNotifyPackage(packageName, packageName !in notifyPackages)
+    }
+
+    // ---------------------------------------------------------------------
+    // Backup / restore / reset
+    // ---------------------------------------------------------------------
+
+    fun exportSettings(uri: Uri) {
+        val appContext = getApplication<Application>()
+        viewModelScope.launch {
+            val exported = withContext(Dispatchers.IO) {
+                SettingsBackup.export(appContext, uri)
+            }
+            postMessage(if (exported) "设置已导出" else "导出失败，请重试")
+        }
+    }
+
+    fun importSettings(uri: Uri) {
+        val appContext = getApplication<Application>()
+        viewModelScope.launch {
+            val imported = withContext(Dispatchers.IO) {
+                SettingsBackup.import(appContext, uri)
+            }
+            if (imported) {
+                loadPreferencesFromStore()
+                refreshEngine(silent = true)
+                refreshNotificationAccess()
+                syncSidebarService()
+                postMessage("设置已恢复")
+            } else {
+                postMessage("恢复失败，备份文件无效")
+            }
+        }
+    }
+
+    fun resetAllSettings() {
+        preferences.resetToDefaults()
+        loadPreferencesFromStore()
+        refreshNotificationAccess()
+        syncSidebarService()
+        postMessage("已恢复默认设置（快捷应用列表保留）")
+    }
+
+    private fun loadPreferencesFromStore() {
+        preferences = LuoPreferences(getApplication())
+        windowConfig = preferences.windowConfig()
+        themeMode = preferences.themeMode()
+        dynamicColor = preferences.dynamicColor()
+        themeColor = preferences.themeColor()
+        pureBlack = preferences.pureBlack()
+        floatingNavBar = preferences.floatingNavBar()
+        windowCornerRadiusDp = preferences.windowCornerRadiusDp()
+        windowOpacity = preferences.windowOpacity()
+        windowPlacement = preferences.windowPlacement()
+        topBarActions = List(3) { preferences.topBarAction(it) }
+        bottomDoubleTap = preferences.bottomDoubleTapAction()
+        dotScaleMode = preferences.dotScaleMode()
+        cornerScaleMode = preferences.cornerScaleMode()
+        minimizeMode = preferences.minimizeMode()
+        miniBallSizeDp = preferences.miniBallSizeDp()
+        miniBallTransparency = preferences.miniBallTransparency()
+        sidebarEnabled = preferences.sidebarEnabled()
+        sidebarSide = preferences.sidebarSide()
+        sidebarLengthDp = preferences.sidebarLengthDp()
+        sidebarWidthDp = preferences.sidebarWidthDp()
+        sidebarPosXDp = preferences.sidebarPosXDp()
+        sidebarPosYDp = preferences.sidebarPosYDp()
+        sidebarLockX = preferences.sidebarLockX()
+        sidebarLockY = preferences.sidebarLockY()
+        sidebarTransparency = preferences.sidebarTransparency()
+        notifyTakeover = preferences.notifyTakeoverEnabled()
+        notifyPackages = preferences.notifyPackages()
     }
 }

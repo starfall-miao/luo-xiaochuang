@@ -1,86 +1,204 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.cardview.widget.CardView xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+  One root-free freeform window overlay.
+
+  Structure:
+    FrameLayout (root, exact content size + chrome)
+      CardView (rounded, themed surface)
+        LinearLayout (vertical)
+          topBar      : title (drag area) + three configurable action buttons
+          content     : TextureView (virtual display) + loading spinner
+          bottomBar   : close | left dot | middle (drag + double tap) | right dot | back
+      leftScale / rightScale : edge resize handles overlaid on the content's bottom corners
+
+  The window manager params carry the exact size: width = contentWidth,
+  height = contentHeight + top bar + bottom bar. The content container therefore
+  measures exactly contentWidth x contentHeight, which is what the virtual display
+  buffer and the touch mapping use.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/windowCard"
+    android:id="@+id/windowRoot"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    app:cardBackgroundColor="@color/color_surface"
-    app:cardCornerRadius="@dimen/card_corner_radius"
-    app:cardElevation="10dp"
-    app:cardPreventCornerOverlap="true"
-    app:cardUseCompatPadding="false">
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent">
 
-    <LinearLayout
+    <androidx.cardview.widget.CardView
+        android:id="@+id/windowCard"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical">
-
-        <FrameLayout
-            android:id="@+id/topBar"
-            android:layout_width="match_parent"
-            android:layout_height="@dimen/rootless_top_bar_height"
-            android:background="@color/color_surface">
-
-            <View
-                android:layout_width="44dp"
-                android:layout_height="4dp"
-                android:layout_gravity="center"
-                android:background="@drawable/bar_corners_bg" />
-        </FrameLayout>
-
-        <FrameLayout
-            android:id="@+id/contentContainer"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@color/color_surface">
-
-            <TextureView
-                android:id="@+id/textureView"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:alpha="0" />
-
-            <ProgressBar
-                android:id="@+id/loadingView"
-                style="?android:attr/progressBarStyleSmall"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:indeterminate="true"
-                android:indeterminateTint="@color/color_primary" />
-        </FrameLayout>
+        android:layout_height="match_parent"
+        app:cardBackgroundColor="@color/color_surface"
+        app:cardCornerRadius="@dimen/card_corner_radius"
+        app:cardElevation="10dp"
+        app:cardMaxElevation="10dp"
+        app:cardPreventCornerOverlap="true"
+        app:cardUseCompatPadding="false">
 
         <LinearLayout
-            android:id="@+id/bottomBar"
             android:layout_width="match_parent"
-            android:layout_height="@dimen/rootless_bottom_bar_height"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp">
+            android:layout_height="match_parent"
+            android:orientation="vertical">
 
-            <ImageButton
-                android:id="@+id/closeButton"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="@android:color/transparent"
-                android:contentDescription="关闭小窗"
-                android:scaleType="centerInside"
-                android:src="@drawable/ic_window_close" />
+            <LinearLayout
+                android:id="@+id/topBar"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/rootless_top_bar_height"
+                android:background="@color/color_surface"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="10dp"
+                android:paddingEnd="2dp">
 
-            <Space
-                android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
+                <TextView
+                    android:id="@+id/windowTitle"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:gravity="center_vertical"
+                    android:maxLines="1"
+                    android:textColor="@color/color_text"
+                    android:textSize="@dimen/rootless_title_text_size" />
 
-            <ImageButton
-                android:id="@+id/backButton"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="@android:color/transparent"
-                android:contentDescription="返回"
-                android:scaleType="centerInside"
-                android:src="@drawable/ic_window_back" />
+                <ImageButton
+                    android:id="@+id/topAction0"
+                    android:layout_width="@dimen/rootless_top_action_size"
+                    android:layout_height="@dimen/rootless_top_action_size"
+                    android:background="@android:color/transparent"
+                    android:contentDescription="@null"
+                    android:padding="@dimen/rootless_top_action_padding"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_action_close" />
+
+                <ImageButton
+                    android:id="@+id/topAction1"
+                    android:layout_width="@dimen/rootless_top_action_size"
+                    android:layout_height="@dimen/rootless_top_action_size"
+                    android:background="@android:color/transparent"
+                    android:contentDescription="@null"
+                    android:padding="@dimen/rootless_top_action_padding"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_action_full_screen" />
+
+                <ImageButton
+                    android:id="@+id/topAction2"
+                    android:layout_width="@dimen/rootless_top_action_size"
+                    android:layout_height="@dimen/rootless_top_action_size"
+                    android:background="@android:color/transparent"
+                    android:contentDescription="@null"
+                    android:padding="@dimen/rootless_top_action_padding"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_action_minimize" />
+            </LinearLayout>
+
+            <FrameLayout
+                android:id="@+id/contentContainer"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:background="@color/color_surface">
+
+                <TextureView
+                    android:id="@+id/textureView"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:alpha="0" />
+
+                <ProgressBar
+                    android:id="@+id/loadingView"
+                    style="?android:attr/progressBarStyleSmall"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:indeterminate="true"
+                    android:indeterminateTint="@color/color_primary" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:id="@+id/bottomBar"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/rootless_bottom_bar_height"
+                android:background="@color/color_surface"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="2dp"
+                android:paddingEnd="2dp">
+
+                <ImageButton
+                    android:id="@+id/closeButton"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="@android:color/transparent"
+                    android:contentDescription="关闭小窗"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_window_close" />
+
+                <FrameLayout
+                    android:id="@+id/leftDot"
+                    android:layout_width="@dimen/rootless_dot_handle_size"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent">
+
+                    <View
+                        android:layout_width="6dp"
+                        android:layout_height="6dp"
+                        android:layout_gravity="center"
+                        android:background="@drawable/rootless_dot_handle" />
+                </FrameLayout>
+
+                <FrameLayout
+                    android:id="@+id/middleDragView"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@android:color/transparent">
+
+                    <View
+                        android:layout_width="48dp"
+                        android:layout_height="3dp"
+                        android:layout_gravity="center"
+                        android:background="@drawable/rootless_pill_handle" />
+                </FrameLayout>
+
+                <FrameLayout
+                    android:id="@+id/rightDot"
+                    android:layout_width="@dimen/rootless_dot_handle_size"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent">
+
+                    <View
+                        android:layout_width="6dp"
+                        android:layout_height="6dp"
+                        android:layout_gravity="center"
+                        android:background="@drawable/rootless_dot_handle" />
+                </FrameLayout>
+
+                <ImageButton
+                    android:id="@+id/backButton"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="@android:color/transparent"
+                    android:contentDescription="返回"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_window_back" />
+            </LinearLayout>
         </LinearLayout>
-    </LinearLayout>
-</androidx.cardview.widget.CardView>
+    </androidx.cardview.widget.CardView>
+
+    <!-- Edge resize handles: sit over the content's bottom-left / bottom-right corners, above the bottom bar. -->
+    <View
+        android:id="@+id/leftScale"
+        android:layout_width="@dimen/rootless_side_handle_width"
+        android:layout_height="@dimen/rootless_side_handle_height"
+        android:layout_gravity="bottom|start"
+        android:layout_marginBottom="@dimen/rootless_bottom_bar_height"
+        android:background="@drawable/rootless_side_handle_bg" />
+
+    <View
+        android:id="@+id/rightScale"
+        android:layout_width="@dimen/rootless_side_handle_width"
+        android:layout_height="@dimen/rootless_side_handle_height"
+        android:layout_gravity="bottom|end"
+        android:layout_marginBottom="@dimen/rootless_bottom_bar_height"
+        android:background="@drawable/rootless_side_handle_bg" />
+</FrameLayout>

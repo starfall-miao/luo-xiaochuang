@@ -9,4 +9,10 @@
     <dimen name="floating_text_size">11sp</dimen>
     <dimen name="rootless_top_bar_height">30dp</dimen>
     <dimen name="rootless_bottom_bar_height">44dp</dimen>
+    <dimen name="rootless_top_action_size">28dp</dimen>
+    <dimen name="rootless_top_action_padding">4dp</dimen>
+    <dimen name="rootless_title_text_size">12sp</dimen>
+    <dimen name="rootless_dot_handle_size">28dp</dimen>
+    <dimen name="rootless_side_handle_width">16dp</dimen>
+    <dimen name="rootless_side_handle_height">64dp</dimen>
 </resources>

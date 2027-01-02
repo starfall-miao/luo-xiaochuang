@@ -1,16 +1,13 @@
 package com.luoxiaochuang.ui.main
 
-import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,48 +19,105 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.luoxiaochuang.BuildConfig
-import com.luoxiaochuang.data.ThemeMode
 import com.luoxiaochuang.rootless.RootlessState
-import com.luoxiaochuang.ui.components.BrandMark
-import com.luoxiaochuang.ui.components.GUIDE_URL
 import com.luoxiaochuang.ui.components.IconBadge
 import com.luoxiaochuang.ui.components.LuoCard
-import com.luoxiaochuang.ui.components.REPOSITORY_URL
-import com.luoxiaochuang.ui.components.SHIZUKU_URL
 import com.luoxiaochuang.ui.components.ScreenHeader
 import com.luoxiaochuang.ui.components.SectionHeader
-import com.luoxiaochuang.ui.components.SegmentedControl
-import com.luoxiaochuang.ui.components.SliderRow
-import com.luoxiaochuang.ui.components.SwitchRow
-import com.luoxiaochuang.ui.components.openExternalUrl
-import com.luoxiaochuang.ui.theme.LuoCoral
-import com.luoxiaochuang.ui.theme.LuoIris
-import kotlin.math.roundToInt
+import com.luoxiaochuang.ui.main.settings.AboutPage
+import com.luoxiaochuang.ui.main.settings.BackupPage
+import com.luoxiaochuang.ui.main.settings.EnhancementsPage
+import com.luoxiaochuang.ui.main.settings.NotifyAppsPage
+import com.luoxiaochuang.ui.main.settings.PersonalizationPage
+import com.luoxiaochuang.ui.main.settings.SettingEntry
+import com.luoxiaochuang.ui.main.settings.SoftDivider
+import com.luoxiaochuang.ui.main.settings.WindowPage
+
+/** The sub pages reachable from the settings home. */
+private enum class SettingsPage {
+    ROOT,
+    PERSONALIZATION,
+    ENHANCEMENTS,
+    WINDOW,
+    NOTIFY_APPS,
+    BACKUP,
+    ABOUT,
+}
 
 @Composable
 fun SettingsScreen(viewModel: MainViewModel, onOpenPanel: () -> Unit) {
+    var page by rememberSaveable { mutableStateOf(SettingsPage.ROOT) }
+    val goRoot: () -> Unit = { page = SettingsPage.ROOT }
+
+    BackHandler(enabled = page != SettingsPage.ROOT) {
+        page = SettingsPage.ROOT
+    }
+
+    when (page) {
+        SettingsPage.ROOT -> SettingsHomePage(
+            viewModel = viewModel,
+            onOpenPanel = onOpenPanel,
+            onNavigate = { page = it },
+        )
+
+        SettingsPage.PERSONALIZATION -> PersonalizationPage(
+            viewModel = viewModel,
+            onBack = goRoot,
+        )
+
+        SettingsPage.ENHANCEMENTS -> EnhancementsPage(
+            viewModel = viewModel,
+            onBack = goRoot,
+            onManageNotifyApps = { page = SettingsPage.NOTIFY_APPS },
+        )
+
+        SettingsPage.WINDOW -> WindowPage(
+            viewModel = viewModel,
+            onBack = goRoot,
+        )
+
+        SettingsPage.NOTIFY_APPS -> NotifyAppsPage(
+            viewModel = viewModel,
+            onBack = goRoot,
+        )
+
+        SettingsPage.BACKUP -> BackupPage(
+            viewModel = viewModel,
+            onBack = goRoot,
+        )
+
+        SettingsPage.ABOUT -> AboutPage(onBack = goRoot)
+    }
+}
+
+@Composable
+private fun SettingsHomePage(
+    viewModel: MainViewModel,
+    onOpenPanel: () -> Unit,
+    onNavigate: (SettingsPage) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 124.dp),
@@ -73,38 +127,69 @@ fun SettingsScreen(viewModel: MainViewModel, onOpenPanel: () -> Unit) {
             ScreenHeader(title = "设置", subtitle = "把小窗调成顺手的样子")
         }
 
-        item { EngineStatusCard(viewModel = viewModel, onOpenPanel = onOpenPanel) }
+        item {
+            EngineStatusCard(viewModel = viewModel, onOpenPanel = onOpenPanel)
+        }
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHeader(title = "外观")
-                AppearanceCard(viewModel)
+                SectionHeader(title = "偏好与功能")
+                LuoCard(padding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
+                    SettingEntry(
+                        icon = Icons.Rounded.Palette,
+                        title = "个性化设置",
+                        subtitle = "主题色、深浅色、底部导航、窗口圆角与透明度",
+                        onClick = { onNavigate(SettingsPage.PERSONALIZATION) },
+                    )
+                    SoftDivider()
+                    SettingEntry(
+                        icon = Icons.Rounded.Tune,
+                        title = "增强功能",
+                        subtitle = "全局侧边栏、悬浮球、通知接管、窗口手势与位置记忆",
+                        onClick = { onNavigate(SettingsPage.ENHANCEMENTS) },
+                    )
+                    SoftDivider()
+                    SettingEntry(
+                        icon = Icons.Rounded.Settings,
+                        title = "小窗参数",
+                        subtitle = "尺寸、DPI 与窗口预览",
+                        onClick = { onNavigate(SettingsPage.WINDOW) },
+                    )
+                }
             }
         }
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHeader(
-                    title = "窗口外观",
-                    actionLabel = "恢复默认",
-                    onAction = { viewModel.resetWindowPreferences() },
-                )
-                WindowCard(viewModel)
+                SectionHeader(title = "数据与关于")
+                LuoCard(padding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
+                    SettingEntry(
+                        icon = Icons.Rounded.Restore,
+                        title = "备份与恢复",
+                        subtitle = "导出 / 导入设置，或恢复默认",
+                        onClick = { onNavigate(SettingsPage.BACKUP) },
+                    )
+                    SoftDivider()
+                    SettingEntry(
+                        icon = Icons.Rounded.Info,
+                        title = "关于",
+                        subtitle = "版本 ${BuildConfig.VERSION_NAME}、免root 说明与链接",
+                        onClick = { onNavigate(SettingsPage.ABOUT) },
+                    )
+                }
             }
         }
 
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHeader(title = "免root 说明")
-                RootlessNotesCard()
-            }
-        }
-
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHeader(title = "关于")
-                AboutCard()
-            }
+            Text(
+                text = "落·小窗 · 基于 Shizuku 的免 root 小窗工具，设置会自动保存。",
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant.copy(alpha = 0.85f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = 8.dp),
+            )
         }
     }
 }
@@ -194,260 +279,6 @@ private fun EngineStatusLine(label: String, value: String, good: Boolean) {
             text = value,
             style = MaterialTheme.typography.labelMedium,
             color = if (good) scheme.primary else scheme.error,
-        )
-    }
-}
-
-@Composable
-private fun AppearanceCard(viewModel: MainViewModel) {
-    val dynamicSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val selected = when (viewModel.themeMode) {
-        ThemeMode.SYSTEM -> 0
-        ThemeMode.LIGHT -> 1
-        ThemeMode.DARK -> 2
-    }
-    LuoCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(
-                icon = Icons.Rounded.Palette,
-                size = 36.dp,
-                container = MaterialTheme.colorScheme.surfaceContainerHigh,
-            )
-            Spacer(Modifier.width(10.dp))
-            Text("主题", style = MaterialTheme.typography.titleMedium)
-        }
-        Spacer(Modifier.height(12.dp))
-        SegmentedControl(
-            options = listOf("跟随系统", "浅色", "深色"),
-            selectedIndex = selected,
-            onSelected = { viewModel.changeThemeMode(ThemeMode.values()[it]) },
-        )
-        Spacer(Modifier.height(10.dp))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-        SwitchRow(
-            title = "动态取色",
-            description = if (dynamicSupported) {
-                "跟随壁纸取色，让界面和系统更搭。"
-            } else {
-                "动态取色需要 Android 12 及以上。"
-            },
-            checked = viewModel.dynamicColor,
-            enabled = dynamicSupported,
-            onCheckedChange = { viewModel.changeDynamicColor(it) },
-        )
-    }
-}
-
-@Composable
-private fun WindowCard(viewModel: MainViewModel) {
-    val scheme = MaterialTheme.colorScheme
-    LuoCard {
-        WindowPreview(
-            aspectRatio = (viewModel.windowConfig.widthPx.toFloat() /
-                viewModel.windowConfig.heightPx.toFloat()).coerceIn(0.35f, 1f),
-        )
-        Spacer(Modifier.height(10.dp))
-        SliderRow(
-            title = "宽度",
-            valueLabel = "${viewModel.widthPercent.roundToInt()}% · ${viewModel.windowConfig.widthPx}px",
-            value = viewModel.widthPercent,
-            valueRange = 40f..95f,
-            onValueChange = { viewModel.setWidthPercent(it) },
-        )
-        SliderRow(
-            title = "高度",
-            valueLabel = "${viewModel.heightPercent.roundToInt()}% · ${viewModel.windowConfig.heightPx}px",
-            value = viewModel.heightPercent,
-            valueRange = 35f..95f,
-            onValueChange = { viewModel.setHeightPercent(it) },
-        )
-        SliderRow(
-            title = "渲染密度",
-            valueLabel = "${viewModel.windowConfig.densityDpi} dpi",
-            value = viewModel.windowConfig.densityDpi.toFloat(),
-            valueRange = 160f..640f,
-            steps = 23,
-            onValueChange = { viewModel.setDensityDpi(it) },
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = "高度会自动保持在宽度之上；尺寸和 DPI 会应用到下一次打开的免root 小窗。",
-            style = MaterialTheme.typography.bodySmall,
-            color = scheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun WindowPreview(aspectRatio: Float) {
-    val scheme = MaterialTheme.colorScheme
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(176.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        scheme.primaryContainer.copy(alpha = 0.6f),
-                        scheme.tertiaryContainer.copy(alpha = 0.6f),
-                    ),
-                ),
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            modifier = Modifier
-                .height(128.dp)
-                .aspectRatio(aspectRatio)
-                .clip(RoundedCornerShape(18.dp))
-                .background(scheme.surface)
-                .border(
-                    width = 1.dp,
-                    color = scheme.outlineVariant.copy(alpha = 0.65f),
-                    shape = RoundedCornerShape(18.dp),
-                ),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(18.dp)
-                    .background(scheme.primary.copy(alpha = 0.16f)),
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                scheme.surface,
-                                scheme.primaryContainer.copy(alpha = 0.38f),
-                            ),
-                        ),
-                    ),
-            )
-        }
-    }
-}
-
-@Composable
-private fun RootlessNotesCard() {
-    val context = LocalContext.current
-    LuoCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(
-                icon = Icons.Rounded.Info,
-                size = 38.dp,
-                container = MaterialTheme.colorScheme.surfaceContainerHigh,
-            )
-            Spacer(Modifier.width(10.dp))
-            Text("免root 是怎么工作的", style = MaterialTheme.typography.titleMedium)
-        }
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = "落·小窗通过 Shizuku 控制服务创建虚拟显示，再把显示内容放进可拖动的悬浮窗；触摸和返回也由 Shizuku 注入，不需要 root 或 Zygisk 模块。",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = "Shizuku 启动提示：Android 11 及以上可在 Shizuku 内用无线调试启动；重启设备后通常需要重新启动 Shizuku。",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(4.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = { openExternalUrl(context, SHIZUKU_URL) }) {
-                Text("Shizuku 下载与启动说明")
-                Spacer(Modifier.width(4.dp))
-                Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AboutCard() {
-    val context = LocalContext.current
-    LuoCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            BrandMark(size = 48.dp)
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text("落·小窗", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = "版本 ${BuildConfig.VERSION_NAME} · GPL-3.0",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(5.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(LuoIris),
-            )
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(5.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(LuoCoral),
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = "以 Mi-Freeform 为技术骨架，界面设计参考 FlClash。免root 模式通过 Shizuku 在虚拟显示中运行应用，再以悬浮窗呈现；Zygisk 模块作为旧版兼容保留。",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(8.dp))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-        AboutLinkRow(
-            icon = Icons.Rounded.OpenInNew,
-            title = "GitHub 仓库",
-            onClick = { openExternalUrl(context, REPOSITORY_URL) },
-        )
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-        AboutLinkRow(
-            icon = Icons.Rounded.Description,
-            title = "安装与使用说明",
-            onClick = { openExternalUrl(context, GUIDE_URL) },
-        )
-    }
-}
-
-@Composable
-private fun AboutLinkRow(icon: ImageVector, title: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(20.dp),
-        )
-        Spacer(Modifier.width(10.dp))
-        Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-        Icon(
-            imageVector = Icons.Rounded.ChevronRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

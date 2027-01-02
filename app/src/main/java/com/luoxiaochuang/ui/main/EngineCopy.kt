@@ -26,7 +26,7 @@ fun engineCopy(state: RootlessState, overlayGranted: Boolean): EngineCopy {
         RootlessState.READY -> {
             if (overlayGranted) {
                 EngineCopy(
-                    status = "免root 引擎就绪",
+                    status = "运行中",
                     headline = "小窗服务已就绪",
                     description = "通过 Shizuku 创建虚拟显示，应用会出现在可拖动的小窗里。",
                     primaryLabel = "打开小窗面板",
@@ -35,7 +35,7 @@ fun engineCopy(state: RootlessState, overlayGranted: Boolean): EngineCopy {
                 )
             } else {
                 EngineCopy(
-                    status = "等待悬浮窗权限",
+                    status = "未运行",
                     headline = "还差一步权限",
                     description = "授予「显示在其他应用上层」后即可打开小窗。",
                     primaryLabel = "授予悬浮窗权限",
@@ -45,7 +45,7 @@ fun engineCopy(state: RootlessState, overlayGranted: Boolean): EngineCopy {
             }
         }
         RootlessState.PERMISSION_REQUIRED -> EngineCopy(
-            status = "等待 Shizuku 授权",
+            status = "未运行",
             headline = "需要授权 Shizuku",
             description = "Shizuku 已运行，允许落·小窗访问后即可开始。",
             primaryLabel = "授权 Shizuku",
@@ -53,7 +53,7 @@ fun engineCopy(state: RootlessState, overlayGranted: Boolean): EngineCopy {
             active = false,
         )
         RootlessState.SHIZUKU_NOT_RUNNING -> EngineCopy(
-            status = "Shizuku 未运行",
+            status = "未运行",
             headline = "先启动 Shizuku",
             description = "打开 Shizuku，用无线调试启动服务，然后回到这里。",
             primaryLabel = "打开 Shizuku",
@@ -61,7 +61,7 @@ fun engineCopy(state: RootlessState, overlayGranted: Boolean): EngineCopy {
             active = false,
         )
         RootlessState.SHIZUKU_NOT_INSTALLED -> EngineCopy(
-            status = "未安装 Shizuku",
+            status = "未运行",
             headline = "先安装 Shizuku",
             description = "无需 root。Android 11 及以上可在 Shizuku 内用无线调试启动。",
             primaryLabel = "获取 Shizuku",
@@ -69,7 +69,7 @@ fun engineCopy(state: RootlessState, overlayGranted: Boolean): EngineCopy {
             active = false,
         )
         RootlessState.BINDING -> EngineCopy(
-            status = "正在连接",
+            status = "连接中",
             headline = "正在准备引擎",
             description = "正在连接 Shizuku 控制服务，请稍候。",
             primaryLabel = "连接中…",
@@ -77,7 +77,7 @@ fun engineCopy(state: RootlessState, overlayGranted: Boolean): EngineCopy {
             active = false,
         )
         RootlessState.BIND_FAILED -> EngineCopy(
-            status = "连接失败",
+            status = "未运行",
             headline = "控制服务未就绪",
             description = "点「重新检测」重试；如果仍然失败，请在 Shizuku 中停止后重新启动。",
             primaryLabel = "重新检测",

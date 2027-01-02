@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,8 +26,8 @@ import androidx.compose.material.icons.rounded.Window
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,17 +40,22 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.luoxiaochuang.data.MiniApp
-import com.luoxiaochuang.ui.theme.LuoCoral
-import com.luoxiaochuang.ui.theme.LuoIris
+import com.luoxiaochuang.ui.theme.LuoSuccess
+
+/**
+ * Shared building blocks of the FlClash-style UI. The public signatures here are
+ * relied on by the settings screen as well, so new behaviour is only ever added
+ * through new parameters with defaults.
+ */
 
 @Composable
 fun LuoCard(
@@ -62,8 +66,9 @@ fun LuoCard(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(26.dp),
         color = color,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
     ) {
         Column(modifier = Modifier.padding(padding), content = content)
     }
@@ -71,17 +76,21 @@ fun LuoCard(
 
 @Composable
 fun BrandMark(modifier: Modifier = Modifier, size: Dp = 44.dp) {
+    val scheme = MaterialTheme.colorScheme
+    val accent = Brush.linearGradient(
+        listOf(scheme.primary, scheme.tertiary.copy(alpha = 0.92f)),
+    )
     Box(
         modifier = modifier
             .size(size)
             .clip(RoundedCornerShape(size * 0.32f))
-            .background(Brush.linearGradient(listOf(LuoIris, LuoCoral))),
+            .background(accent),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = Icons.Rounded.Window,
             contentDescription = null,
-            tint = Color.White,
+            tint = scheme.onPrimary,
             modifier = Modifier.size(size * 0.54f),
         )
     }
@@ -97,19 +106,20 @@ fun ScreenHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 10.dp, bottom = 4.dp),
+            .padding(top = 12.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.headlineLarge,
                 color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.Bold,
             )
             Spacer(Modifier.size(3.dp))
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -136,8 +146,11 @@ fun SectionHeader(
             modifier = Modifier.weight(1f),
         )
         if (actionLabel != null && onAction != null) {
-            TextButton(onClick = onAction) {
-                Text(actionLabel)
+            TextButton(
+                onClick = onAction,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Text(actionLabel, style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -145,16 +158,19 @@ fun SectionHeader(
 
 @Composable
 fun StatusPill(text: String, active: Boolean, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val dark = scheme.background.luminance() < 0.5f
     val container = if (active) {
-        MaterialTheme.colorScheme.primaryContainer
+        LuoSuccess.copy(alpha = if (dark) 0.20f else 0.16f)
     } else {
-        MaterialTheme.colorScheme.errorContainer
+        scheme.surfaceContainerHigh
     }
     val content = if (active) {
-        MaterialTheme.colorScheme.onPrimaryContainer
+        if (dark) Color(0xFF7BE397) else Color(0xFF177A34)
     } else {
-        MaterialTheme.colorScheme.onErrorContainer
+        scheme.onSurfaceVariant
     }
+    val dot = if (active) LuoSuccess else scheme.outline
     Surface(modifier = modifier, shape = CircleShape, color = container) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -164,10 +180,15 @@ fun StatusPill(text: String, active: Boolean, modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .size(6.dp)
                     .clip(CircleShape)
-                    .background(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error),
+                    .background(dot),
             )
             Spacer(Modifier.width(6.dp))
-            Text(text = text, style = MaterialTheme.typography.labelSmall, color = content)
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelSmall,
+                color = content,
+                fontWeight = FontWeight.SemiBold,
+            )
         }
     }
 }
@@ -255,18 +276,19 @@ fun MetricCard(
         modifier = modifier,
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
             )
-            Spacer(Modifier.size(5.dp))
+            Spacer(Modifier.size(6.dp))
             Text(
                 text = value,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
@@ -305,16 +327,22 @@ fun SwitchRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
-                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                color = if (enabled) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                },
             )
             Spacer(Modifier.size(3.dp))
             Text(
                 text = description,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.55f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                    alpha = if (enabled) 1f else 0.55f,
+                ),
             )
         }
-        Switch(
+        LuoSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             enabled = enabled,
@@ -332,6 +360,7 @@ fun SliderRow(
     modifier: Modifier = Modifier,
     steps: Int = 0,
 ) {
+    val scheme = MaterialTheme.colorScheme
     Column(modifier = modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -342,7 +371,7 @@ fun SliderRow(
             Text(
                 text = valueLabel,
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
+                color = scheme.primary,
             )
         }
         Slider(
@@ -351,6 +380,13 @@ fun SliderRow(
             valueRange = valueRange,
             steps = steps,
             modifier = Modifier.fillMaxWidth(),
+            colors = SliderDefaults.colors(
+                thumbColor = scheme.primary,
+                activeTrackColor = scheme.primary,
+                activeTickColor = scheme.onPrimary.copy(alpha = 0.65f),
+                inactiveTrackColor = scheme.surfaceContainerHighest,
+                inactiveTickColor = scheme.outline.copy(alpha = 0.45f),
+            ),
         )
     }
 }
@@ -362,37 +398,33 @@ fun SegmentedControl(
     onSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(18.dp),
+        color = scheme.surfaceContainerHigh,
     ) {
         Row(
             modifier = Modifier.padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             options.forEachIndexed { index, option ->
                 val selected = index == selectedIndex
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(
-                            if (selected) MaterialTheme.colorScheme.primary
-                            else Color.Transparent,
-                        )
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (selected) scheme.primary else Color.Transparent)
                         .clickable { onSelected(index) }
-                        .padding(vertical = 10.dp),
+                        .padding(vertical = 10.dp, horizontal = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = option,
                         style = MaterialTheme.typography.labelLarge,
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
+                        color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -406,11 +438,12 @@ fun TogglePill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val container = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.primary
-    val content = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onPrimary
+    val scheme = MaterialTheme.colorScheme
+    val container = if (selected) scheme.primaryContainer else scheme.primary
+    val content = if (selected) scheme.onPrimaryContainer else scheme.onPrimary
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(container)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 7.dp),
@@ -427,60 +460,72 @@ fun TogglePill(
             text = if (selected) "已加入" else "加入",
             style = MaterialTheme.typography.labelSmall,
             color = content,
+            fontWeight = FontWeight.SemiBold,
         )
     }
 }
 
+/**
+ * Bottom navigation. The caller owns the outer padding: when [floating] the
+ * bar is a floating capsule, otherwise it is a docked full-width strip with
+ * rounded top corners and square bottom corners that sits on the navigation
+ * bar inset.
+ */
 @Composable
 fun LuoBottomBar(
     items: List<Pair<String, ImageVector>>,
     selectedIndex: Int,
     onSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    floating: Boolean = true,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = if (floating) {
+        RoundedCornerShape(30.dp)
+    } else {
+        RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    }
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(32.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 2.dp,
-        shadowElevation = 12.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)),
+        shape = shape,
+        color = scheme.surfaceContainerLow,
+        tonalElevation = 0.dp,
+        shadowElevation = if (floating) 10.dp else 0.dp,
+        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.55f)),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(6.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                .padding(
+                    horizontal = if (floating) 8.dp else 14.dp,
+                    vertical = 8.dp,
+                ),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             items.forEachIndexed { index, (label, icon) ->
                 val selected = index == selectedIndex
-                val tint = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
+                val tint = if (selected) scheme.primary else scheme.onSurfaceVariant
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(
-                            if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                        )
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(if (selected) scheme.primaryContainer else Color.Transparent)
                         .clickable { onSelected(index) }
-                        .padding(vertical = 7.dp),
+                        .padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = label,
                         tint = tint,
-                        modifier = Modifier.size(21.dp),
+                        modifier = Modifier.size(22.dp),
                     )
-                    Spacer(Modifier.size(2.dp))
+                    Spacer(Modifier.size(3.dp))
                     Text(
                         text = label,
                         style = MaterialTheme.typography.labelSmall,
                         color = tint,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                         maxLines = 1,
                     )
                 }
