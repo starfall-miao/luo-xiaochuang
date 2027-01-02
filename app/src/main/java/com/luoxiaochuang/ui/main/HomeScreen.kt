@@ -109,6 +109,7 @@ fun HomeScreen(viewModel: MainViewModel, onOpenPanel: () -> Unit) {
     ) {
         val expanded = maxWidth >= LuoBreakpoints.EXPANDED_MIN_WIDTH_DP.dp
         val tablet = maxWidth >= LuoBreakpoints.MEDIUM_MIN_WIDTH_DP.dp
+        val inlineHero = maxWidth >= LuoBreakpoints.TABLET_INLINE_MIN_WIDTH_DP.dp
         val contentModifier = when {
             expanded -> Modifier
                 .widthIn(max = LuoBreakpoints.HOME_MAX_WIDTH_DP.dp)
@@ -155,7 +156,7 @@ fun HomeScreen(viewModel: MainViewModel, onOpenPanel: () -> Unit) {
                     onOpenPanel = onOpenPanel,
                     // The horizontal hero needs enough width for text, tiles and
                     // button; below 720dp it keeps the stacked phone layout.
-                    compact = maxWidth >= LuoBreakpoints.TABLET_INLINE_MIN_WIDTH_DP.dp,
+                    compact = inlineHero,
                 )
             }
 

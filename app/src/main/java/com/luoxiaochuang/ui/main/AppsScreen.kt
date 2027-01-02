@@ -92,6 +92,7 @@ fun AppsScreen(viewModel: MainViewModel) {
     ) {
         val expanded = maxWidth >= LuoBreakpoints.EXPANDED_MIN_WIDTH_DP.dp
         val tablet = maxWidth >= LuoBreakpoints.MEDIUM_MIN_WIDTH_DP.dp
+        val inlineFilters = maxWidth >= LuoBreakpoints.TABLET_INLINE_MIN_WIDTH_DP.dp
         val contentModifier = when {
             expanded -> Modifier
                 .widthIn(max = LuoBreakpoints.APPS_MAX_WIDTH_DP.dp)
@@ -121,7 +122,7 @@ fun AppsScreen(viewModel: MainViewModel) {
 
             Spacer(Modifier.height(if (tablet) 10.dp else 14.dp))
 
-            if (maxWidth >= LuoBreakpoints.TABLET_INLINE_MIN_WIDTH_DP.dp) {
+            if (inlineFilters) {
                 // Tablets put the search field and the filter side by side so
                 // neither one stretches across the whole content column.
                 Row(
