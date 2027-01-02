@@ -268,7 +268,7 @@ private fun rememberLogText(logs: String): AnnotatedString {
     val normalColor = scheme.onSurfaceVariant
     return remember(logs, errorColor, warningColor, normalColor) {
         buildAnnotatedString {
-            logs.forEachLine { line ->
+            logs.lines().forEach { line ->
                 val lower = line.lowercase()
                 val color = when {
                     LogErrorMarkers.any { lower.contains(it) } -> errorColor
