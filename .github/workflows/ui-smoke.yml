@@ -89,14 +89,6 @@ jobs:
             sleep 6
             adb exec-out screencap -p > docs/screenshots/05-home-dark.png
 
-            # Root-free probe: adb shell has the same uid (2000) that Shizuku grants.
-            adb shell am force-stop com.android.settings || true
-            adb shell am start --windowingMode 5 -n com.android.settings/.Settings || true
-            sleep 4
-            adb shell dumpsys activity activities > /tmp/activities.txt || true
-            grep -nE 'topResumedActivity|mWindowingMode|windowingMode=|freeform' /tmp/activities.txt | head -30 || true
-            adb exec-out screencap -p > docs/screenshots/06-freeform-probe.png
-
             adb logcat -d -v brief > docs/screenshots/logcat.txt
             ! grep -qE 'FATAL EXCEPTION|Process: com\.luoxiaochuang.*has died' docs/screenshots/logcat.txt
 
