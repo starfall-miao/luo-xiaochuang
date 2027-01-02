@@ -104,18 +104,7 @@ class FloatingWindow(
                     windowManager.addView(floatingView, floatingViewLayoutParams)
                     service?.setShowingSidebar(true)
                 }.onFailure {
-                    if (!Settings.canDrawOverlays(context)) {
-                        runCatching {
-                            val intent = Intent(
-                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                Uri.parse("package:${context.packageName}")
-                            )
-                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            context.startActivity(
-                                intent
-                            )
-                        }
-                    }
+                    android.widget.Toast.makeText(context, "无法显示悬浮面板", android.widget.Toast.LENGTH_SHORT).show()
                 }
             }
         }

@@ -4,7 +4,6 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
 import android.service.quicksettings.TileService
-import com.luoxiaochuang.LuoServiceManager
 import com.luoxiaochuang.ui.floating.FloatingActivity
 
 /**
@@ -33,6 +32,5 @@ class QuickStartTileService : TileService() {
         if (!launched) {
             runCatching { startActivity(intent) }
         }
-        LuoServiceManager.collapseStatusBar()
     }
 }

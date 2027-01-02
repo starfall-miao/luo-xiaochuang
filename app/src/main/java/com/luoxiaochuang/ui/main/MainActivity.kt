@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        viewModel.refreshService(silent = true)
+        viewModel.refreshEngine(silent = true)
     }
 
     private fun openQuickPanel() {
@@ -145,7 +145,7 @@ private fun LuoScreen(viewModel: MainViewModel, onOpenPanel: () -> Unit) {
                 when (tab) {
                     MainActivity.TAB_APPS -> AppsScreen(viewModel)
                     MainActivity.TAB_LOGS -> LogsScreen(viewModel)
-                    MainActivity.TAB_SETTINGS -> SettingsScreen(viewModel)
+                    MainActivity.TAB_SETTINGS -> SettingsScreen(viewModel, onOpenPanel)
                     else -> HomeScreen(viewModel = viewModel, onOpenPanel = onOpenPanel)
                 }
             }

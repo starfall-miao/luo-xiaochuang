@@ -28,6 +28,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        aidl = true
     }
 
     kotlinOptions {
@@ -72,6 +73,8 @@ dependencies {
 
     implementation(projects.service)
     implementation(libs.drawablepainter)
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
     implementation(libs.gson)
 
     testImplementation(libs.junit)

@@ -13,9 +13,12 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.recyclerview.widget.RecyclerView
-import com.luoxiaochuang.LuoServiceManager
 import com.luoxiaochuang.R
+import com.luoxiaochuang.data.AppKey
+import com.luoxiaochuang.rootless.RootlessOpenResult
+import com.luoxiaochuang.rootless.RootlessWindowManager
 import com.luoxiaochuang.room.FreeFormAppsEntity
 import com.luoxiaochuang.ui.main.MainActivity
 
@@ -89,14 +92,22 @@ class ChooseAppFloatingAdapter(
                 holder.appName.text = getLabel(appInfo, entity.userId)
                 holder.click.setOnClickListener {
                     val windowConfig = viewModel.windowConfig()
-                    LuoServiceManager.createWindow(
-                        entity.packageName,
-                        entity.activityName,
-                        entity.userId,
-                        windowConfig.widthPx,
-                        windowConfig.heightPx,
-                        windowConfig.densityDpi,
+                    val outcome = RootlessWindowManager.open(
+                        context = context,
+                        app = AppKey(entity.packageName, entity.activityName, entity.userId),
+                        label = getLabel(appInfo, entity.userId).toString(),
+                        config = windowConfig,
                     )
+                    val error = when (outcome) {
+                        RootlessOpenResult.STARTED -> null
+                        RootlessOpenResult.ALREADY_OPEN -> "已在小窗中打开"
+                        RootlessOpenResult.NOT_READY -> "请先在落·小窗中完成 Shizuku 授权"
+                        RootlessOpenResult.NO_OVERLAY_PERMISSION -> "请先授予悬浮窗权限"
+                        RootlessOpenResult.FAILED -> "无法打开小窗，请查看运行日志"
+                    }
+                    if (error != null) {
+                        Toast.makeText(context, error, Toast.LENGTH_SHORT).show()
+                    }
                     callback.onClick()
                 }
             }

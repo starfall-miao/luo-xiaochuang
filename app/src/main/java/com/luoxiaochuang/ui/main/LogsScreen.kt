@@ -22,7 +22,6 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -63,12 +62,9 @@ fun LogsScreen(viewModel: MainViewModel) {
     ) {
         ScreenHeader(
             title = "运行日志",
-            subtitle = "系统端输出，帮助定位小窗问题",
+            subtitle = "免root 引擎的启动命令与运行输出",
             trailing = {
-                IconButton(
-                    onClick = { viewModel.refreshLogs() },
-                    enabled = !viewModel.logsLoading,
-                ) {
+                IconButton(onClick = { viewModel.refreshLogs() }) {
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
                         contentDescription = "刷新日志",
@@ -85,7 +81,7 @@ fun LogsScreen(viewModel: MainViewModel) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = if (viewModel.serviceRunning) "$lineCount 行" else "服务未连接",
+                text = "$lineCount 行",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
@@ -104,7 +100,7 @@ fun LogsScreen(viewModel: MainViewModel) {
             }
             TextButton(
                 onClick = { showClearDialog = true },
-                enabled = viewModel.logs.isNotBlank() && viewModel.serviceRunning,
+                enabled = viewModel.logs.isNotBlank(),
             ) {
                 Icon(
                     imageVector = Icons.Rounded.DeleteOutline,
@@ -125,25 +121,6 @@ fun LogsScreen(viewModel: MainViewModel) {
             color = MaterialTheme.colorScheme.surfaceContainerLow,
         ) {
             when {
-                viewModel.logsLoading && viewModel.logs.isBlank() -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(28.dp),
-                                strokeWidth = 3.dp,
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            Text(
-                                text = "正在读取日志…",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
                 viewModel.logs.isBlank() -> {
                     Box(
                         modifier = Modifier.fillMaxSize(),
@@ -164,7 +141,7 @@ fun LogsScreen(viewModel: MainViewModel) {
                             Text("暂无日志", style = MaterialTheme.typography.titleMedium)
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                text = "打开几个小窗后，系统端的运行记录会出现在这里。",
+                                text = "完成 Shizuku 授权或打开小窗后，命令与输出会出现在这里。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -198,7 +175,7 @@ fun LogsScreen(viewModel: MainViewModel) {
             onDismissRequest = { showClearDialog = false },
             icon = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null) },
             title = { Text("清空运行日志？") },
-            text = { Text("清空后无法恢复，系统端日志文件也会一并清空。") },
+            text = { Text("清空后无法恢复，当前免root 引擎日志会被全部删除。") },
             confirmButton = {
                 TextButton(
                     onClick = {

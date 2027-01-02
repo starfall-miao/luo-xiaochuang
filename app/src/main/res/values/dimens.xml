@@ -7,4 +7,6 @@
     <dimen name="floating_item_size">46dp</dimen>
     <dimen name="floating_item_width">74dp</dimen>
     <dimen name="floating_text_size">11sp</dimen>
+    <dimen name="rootless_top_bar_height">30dp</dimen>
+    <dimen name="rootless_bottom_bar_height">44dp</dimen>
 </resources>

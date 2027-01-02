@@ -20,10 +20,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Window
@@ -52,10 +54,10 @@ import androidx.compose.ui.unit.dp
 import com.luoxiaochuang.data.MiniApp
 import com.luoxiaochuang.ui.components.AppIcon
 import com.luoxiaochuang.ui.components.BrandMark
-import com.luoxiaochuang.ui.components.GUIDE_URL
 import com.luoxiaochuang.ui.components.IconBadge
 import com.luoxiaochuang.ui.components.LuoCard
 import com.luoxiaochuang.ui.components.MetricCard
+import com.luoxiaochuang.ui.components.SHIZUKU_URL
 import com.luoxiaochuang.ui.components.SectionHeader
 import com.luoxiaochuang.ui.components.StatusPill
 import com.luoxiaochuang.ui.components.WindowStackIllustration
@@ -64,6 +66,7 @@ import kotlin.math.roundToInt
 
 @Composable
 fun HomeScreen(viewModel: MainViewModel, onOpenPanel: () -> Unit) {
+    val copy = engineCopy(viewModel.rootlessState, viewModel.overlayGranted)
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 124.dp),
@@ -88,22 +91,19 @@ fun HomeScreen(viewModel: MainViewModel, onOpenPanel: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(
-                    onClick = { viewModel.refreshService() },
-                    enabled = !viewModel.checkingService,
-                ) {
+                IconButton(onClick = { viewModel.refreshEngine() }) {
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "刷新服务状态",
+                        contentDescription = "刷新引擎状态",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
         }
 
-        item { HeroCard(viewModel = viewModel, onOpenPanel = onOpenPanel) }
+        item { HeroCard(viewModel = viewModel, copy = copy, onOpenPanel = onOpenPanel) }
 
-        if (!viewModel.serviceRunning) {
+        if (!copy.active) {
             item { SetupGuideCard() }
         }
 
@@ -125,7 +125,7 @@ fun HomeScreen(viewModel: MainViewModel, onOpenPanel: () -> Unit) {
                 HomeLinkRow(
                     icon = Icons.Rounded.Tune,
                     title = "小窗参数",
-                    subtitle = "尺寸、DPI、输入法与通知接管",
+                    subtitle = "尺寸、DPI 与渲染预览",
                     onClick = { viewModel.selectTab(MainActivity.TAB_SETTINGS) },
                 )
                 HorizontalDivider(
@@ -135,7 +135,7 @@ fun HomeScreen(viewModel: MainViewModel, onOpenPanel: () -> Unit) {
                 HomeLinkRow(
                     icon = Icons.Rounded.Description,
                     title = "运行日志",
-                    subtitle = "查看系统端输出，定位小窗问题",
+                    subtitle = "免root 启动命令与错误输出",
                     onClick = { viewModel.selectTab(MainActivity.TAB_LOGS) },
                 )
             }
@@ -152,8 +152,16 @@ fun HomeScreen(viewModel: MainViewModel, onOpenPanel: () -> Unit) {
     }
 }
 
+private fun actionIcon(action: EngineAction): ImageVector = when (action) {
+    EngineAction.OPEN_PANEL -> Icons.Rounded.Window
+    EngineAction.REQUEST_OVERLAY -> Icons.Rounded.CheckCircle
+    EngineAction.REQUEST_SHIZUKU -> Icons.Rounded.Lock
+    EngineAction.OPEN_SHIZUKU, EngineAction.GET_SHIZUKU -> Icons.Rounded.OpenInNew
+    EngineAction.REFRESH, EngineAction.NONE -> Icons.Rounded.Refresh
+}
+
 @Composable
-private fun HeroCard(viewModel: MainViewModel, onOpenPanel: () -> Unit) {
+private fun HeroCard(viewModel: MainViewModel, copy: EngineCopy, onOpenPanel: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val gradient = Brush.linearGradient(
         colors = listOf(scheme.primaryContainer, scheme.tertiaryContainer),
@@ -167,23 +175,16 @@ private fun HeroCard(viewModel: MainViewModel, onOpenPanel: () -> Unit) {
         Column(modifier = Modifier.padding(22.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    StatusPill(
-                        text = if (viewModel.serviceRunning) "服务运行中" else "等待系统模块",
-                        active = viewModel.serviceRunning,
-                    )
+                    StatusPill(text = copy.status, active = copy.active)
                     Spacer(Modifier.height(14.dp))
                     Text(
-                        text = if (viewModel.serviceRunning) "小窗服务已就绪" else "小窗服务未连接",
+                        text = copy.headline,
                         style = MaterialTheme.typography.headlineSmall,
                         color = scheme.onSurface,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = if (viewModel.serviceRunning) {
-                            "从快捷应用、通知或面板，轻轻呼出任意应用。"
-                        } else {
-                            "启用系统模块后，这里会立刻亮起来。"
-                        },
+                        text = copy.description,
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
                     )
@@ -199,8 +200,8 @@ private fun HeroCard(viewModel: MainViewModel, onOpenPanel: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Button(
-                    onClick = onOpenPanel,
-                    enabled = viewModel.serviceRunning,
+                    onClick = { viewModel.performEngineAction(copy.primaryAction, onOpenPanel) },
+                    enabled = copy.primaryAction != EngineAction.NONE,
                     shape = RoundedCornerShape(18.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 11.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -209,32 +210,23 @@ private fun HeroCard(viewModel: MainViewModel, onOpenPanel: () -> Unit) {
                     ),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Window,
+                        imageVector = actionIcon(copy.primaryAction),
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text("打开小窗面板", style = MaterialTheme.typography.labelLarge)
+                    Text(copy.primaryLabel, style = MaterialTheme.typography.labelLarge)
                 }
                 FilledTonalButton(
-                    onClick = { viewModel.refreshService() },
-                    enabled = !viewModel.checkingService,
+                    onClick = { viewModel.refreshEngine() },
                     shape = RoundedCornerShape(18.dp),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
                 ) {
-                    if (viewModel.checkingService) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = scheme.primary,
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
                     Spacer(Modifier.width(6.dp))
                     Text("刷新", style = MaterialTheme.typography.labelLarge)
                 }
@@ -255,28 +247,26 @@ private fun SetupGuideCard() {
             )
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text("三步连接系统模块", style = MaterialTheme.typography.titleMedium)
+                Text("三步开启免root小窗", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "Zygisk 环境（Magisk / KernelSU / APatch）",
+                    text = "Shizuku + 虚拟显示 · 不需要 root",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Icon(
-                imageVector = Icons.Rounded.CheckCircle,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
-            )
         }
         Spacer(Modifier.height(14.dp))
-        SetupStep(1, "安装本应用，并把 luo-xiaochuang 模块刷入 Zygisk 环境。")
-        SetupStep(2, "重启设备，让系统端服务随开机加载。")
-        SetupStep(3, "回到首页点「刷新」，状态变成运行中即可使用。")
+        SetupStep(
+            1,
+            "安装 Shizuku（Android 11+ 可在 Shizuku 内用「无线调试」启动服务；重启设备后通常需要重新启动）。",
+        )
+        SetupStep(2, "回到这里点「授权 Shizuku」，再允许「显示在其他应用上层」。")
+        SetupStep(3, "在应用库挑选常用应用，点快捷应用即可用免root小窗打开。")
         Spacer(Modifier.height(6.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = { openExternalUrl(context, GUIDE_URL) }) {
-                Text("查看安装说明")
+            TextButton(onClick = { openExternalUrl(context, SHIZUKU_URL) }) {
+                Text("Shizuku 下载与启动说明")
                 Spacer(Modifier.width(4.dp))
                 Icon(
                     imageVector = Icons.Rounded.ChevronRight,

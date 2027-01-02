@@ -17,6 +17,7 @@ hidden-api-refine = "4.3.0"
 gson = "2.10.1"
 room = "2.7.0"
 drawablepainter = "0.36.0"
+shizuku = "13.1.5"
 junit = "4.13.2"
 
 [libraries]
@@ -53,6 +54,8 @@ hiddenapirefineruntime = { group = "dev.rikka.tools.refine", name = "runtime", v
 
 gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }
 drawablepainter = { group = "com.google.accompanist", name = "accompanist-drawablepainter", version.ref = "drawablepainter" }
+shizuku-api = { group = "dev.rikka.shizuku", name = "api", version.ref = "shizuku" }
+shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version.ref = "shizuku" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

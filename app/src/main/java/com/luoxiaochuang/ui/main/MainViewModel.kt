@@ -2,23 +2,26 @@ package com.luoxiaochuang.ui.main
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
-import android.os.Build
+import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.luoxiaochuang.LuoServiceManager
 import com.luoxiaochuang.data.AppCatalog
 import com.luoxiaochuang.data.AppKey
 import com.luoxiaochuang.data.LuoPreferences
 import com.luoxiaochuang.data.MiniApp
-import com.luoxiaochuang.data.RemoteSettings
 import com.luoxiaochuang.data.ThemeMode
 import com.luoxiaochuang.data.WindowConfig
 import com.luoxiaochuang.room.DatabaseRepository
+import com.luoxiaochuang.rootless.RootlessEngine
+import com.luoxiaochuang.rootless.RootlessOpenResult
+import com.luoxiaochuang.rootless.RootlessState
+import com.luoxiaochuang.rootless.RootlessWindowManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flowOn
@@ -38,9 +41,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     var selectedTab by mutableIntStateOf(0)
         private set
-    var serviceRunning by mutableStateOf(false)
+    var rootlessState by mutableStateOf(RootlessState.UNKNOWN)
         private set
-    var checkingService by mutableStateOf(false)
+    var overlayGranted by mutableStateOf(false)
         private set
     var apps by mutableStateOf<List<MiniApp>>(emptyList())
         private set
@@ -49,10 +52,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var selectedKeys by mutableStateOf<Set<AppKey>>(emptySet())
         private set
     var logs by mutableStateOf("")
-        private set
-    var logsLoading by mutableStateOf(false)
-        private set
-    var remoteSettings by mutableStateOf(RemoteSettings())
         private set
     var windowConfig by mutableStateOf(preferences.windowConfig())
         private set
@@ -82,8 +81,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }.toSet()
                 }
         }
+        viewModelScope.launch {
+            RootlessEngine.state.collect { rootlessState = it }
+        }
+        viewModelScope.launch {
+            RootlessEngine.logs.collect { logs = it }
+        }
+        viewModelScope.launch {
+            RootlessEngine.events.collect { postMessage(it) }
+        }
         loadApps()
-        refreshService(silent = true)
+        refreshEngine(silent = true)
     }
 
     fun selectTab(index: Int) {
@@ -106,56 +114,59 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun refreshService(silent: Boolean = false) {
-        if (checkingService) return
-        checkingService = true
-        viewModelScope.launch {
-            val snapshot = withContext(Dispatchers.IO) {
-                val alive = runCatching { LuoServiceManager.ping() }.getOrDefault(false)
-                val settings = if (alive) LuoServiceManager.getSettings() else RemoteSettings()
-                val remoteLog = if (alive) LuoServiceManager.getLog() else null
-                Triple(alive, settings, remoteLog)
-            }
-            serviceRunning = snapshot.first
-            if (snapshot.first) {
-                remoteSettings = snapshot.second
-                snapshot.third?.let { logs = it }
-            }
-            checkingService = false
-            if (!silent) {
-                postMessage(
-                    if (serviceRunning) "小窗服务运行中"
-                    else "仍未检测到小窗服务，请确认模块已启用并重启设备",
-                )
-            }
+    private fun refreshOverlayPermission() {
+        overlayGranted = runCatching {
+            Settings.canDrawOverlays(getApplication())
+        }.getOrDefault(false)
+    }
+
+    fun refreshEngine(silent: Boolean = false) {
+        refreshOverlayPermission()
+        RootlessEngine.refresh()
+        rootlessState = RootlessEngine.state.value
+        if (!silent) {
+            postMessage("当前状态：${engineCopy(rootlessState, overlayGranted).status}")
+        }
+    }
+
+    fun requestOverlayPermission() {
+        val app = getApplication<Application>()
+        val intent = Intent(
+            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            Uri.parse("package:${app.packageName}"),
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { app.startActivity(intent) }
+            .onFailure { postMessage("无法打开悬浮窗权限页，请到系统设置中手动授予") }
+    }
+
+    fun requestShizukuPermission() {
+        RootlessEngine.requestShizukuPermission()
+        if (rootlessState == RootlessState.READY) {
+            postMessage("Shizuku 已经授权")
+        } else if (RootlessEngine.state.value == RootlessState.PERMISSION_REQUIRED ||
+            RootlessEngine.state.value == RootlessState.BINDING
+        ) {
+            postMessage("已向 Shizuku 发起授权请求")
+        } else {
+            postMessage("请先安装并启动 Shizuku")
+        }
+    }
+
+    fun openShizuku() {
+        if (!RootlessEngine.openShizuku()) {
+            postMessage("无法打开 Shizuku 或下载页面")
         }
     }
 
     fun refreshLogs(silent: Boolean = false) {
-        if (logsLoading) return
-        logsLoading = true
-        viewModelScope.launch {
-            logs = withContext(Dispatchers.IO) { LuoServiceManager.getLog() }
-            logsLoading = false
-            if (!silent) {
-                postMessage(
-                    if (serviceRunning) "日志已刷新"
-                    else "小窗服务未连接，当前显示离线说明",
-                )
-            }
-        }
+        logs = RootlessEngine.logs.value
+        if (!silent) postMessage("日志已同步")
     }
 
     fun clearLogs() {
-        viewModelScope.launch {
-            val cleared = withContext(Dispatchers.IO) { LuoServiceManager.clearLog() }
-            if (cleared) {
-                logs = ""
-                postMessage("日志已清空")
-            } else {
-                postMessage("清空失败，小窗服务未连接")
-            }
-        }
+        RootlessEngine.clearLogs()
+        logs = ""
+        postMessage("日志已清空")
     }
 
     fun exportLogs(context: Context, uri: Uri) {
@@ -207,74 +218,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openApp(app: MiniApp) {
-        val config = windowConfig
-        viewModelScope.launch {
-            val opened = withContext(Dispatchers.IO) {
-                LuoServiceManager.createWindow(
-                    packageName = app.key.packageName,
-                    activityName = app.key.activityName,
-                    userId = app.key.userId,
-                    width = config.widthPx,
-                    height = config.heightPx,
-                    densityDpi = config.densityDpi,
-                )
-            }
-            if (opened) {
-                serviceRunning = true
-                postMessage("已打开：${app.label}")
-            } else {
-                serviceRunning = withContext(Dispatchers.IO) { LuoServiceManager.ping() }
-                postMessage(
-                    if (serviceRunning) "打开失败，请稍后重试"
-                    else "小窗服务未连接，请启用模块并重启设备",
-                )
-            }
-        }
-    }
-
-    fun setShowImeInFreeform(enabled: Boolean) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            postMessage("小窗输入法需要 Android 12 及以上")
-            return
-        }
-        updateRemoteSettings(
-            transform = { it.copy(showImeInFreeform = enabled) },
-            successMessage = if (enabled) "已开启小窗输入法" else "已关闭小窗输入法",
+        val outcome = RootlessWindowManager.open(
+            context = getApplication(),
+            app = app.key,
+            label = app.label,
+            config = windowConfig,
         )
-    }
-
-    fun setNotificationTakeover(enabled: Boolean) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            postMessage("通知接管需要 Android 12 及以上")
-            return
-        }
-        updateRemoteSettings(
-            transform = { it.copy(notification = enabled) },
-            successMessage = if (enabled) "已开启通知接管" else "已关闭通知接管",
-        )
-    }
-
-    private fun updateRemoteSettings(
-        transform: (RemoteSettings) -> RemoteSettings,
-        successMessage: String,
-    ) {
-        if (!serviceRunning) {
-            postMessage("小窗服务未连接，暂时无法修改")
-            return
-        }
-        viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                val updated = LuoServiceManager.updateSettings(transform)
-                if (updated) LuoServiceManager.getSettings() to true
-                else RemoteSettings() to false
+        when (outcome) {
+            RootlessOpenResult.STARTED -> Unit
+            RootlessOpenResult.ALREADY_OPEN -> postMessage("已在小窗中：${app.label}")
+            RootlessOpenResult.NO_OVERLAY_PERMISSION -> {
+                overlayGranted = false
+                postMessage("请先授予「显示在其他应用上层」权限")
             }
-            if (result.second) {
-                remoteSettings = result.first
-                postMessage(successMessage)
-            } else {
-                serviceRunning = withContext(Dispatchers.IO) { LuoServiceManager.ping() }
-                postMessage("修改失败，请重试")
-            }
+            RootlessOpenResult.NOT_READY -> postMessage(
+                engineCopy(rootlessState, overlayGranted).description,
+            )
+            RootlessOpenResult.FAILED -> postMessage("无法创建小窗，请查看运行日志")
         }
     }
 
