@@ -439,7 +439,7 @@ private fun QuickControlsCard(viewModel: MainViewModel) {
                 "在屏幕边缘显示快捷手柄，随时呼出小窗面板"
             },
             checked = viewModel.sidebarEnabled,
-            onCheckedChange = { viewModel.setSidebarEnabled(it) },
+            onCheckedChange = { viewModel.updateSidebarEnabled(it) },
         )
         HorizontalDivider(
             modifier = Modifier.padding(vertical = 2.dp),
@@ -589,7 +589,7 @@ private fun PlacementCard(viewModel: MainViewModel) {
         SegmentedControl(
             options = listOf("记忆窗位", "错位", "居中"),
             selectedIndex = placement.ordinal,
-            onSelected = { viewModel.setWindowPlacement(WindowPlacement.values()[it]) },
+            onSelected = { viewModel.updateWindowPlacement(WindowPlacement.values()[it]) },
         )
         Spacer(Modifier.height(10.dp))
         Text(

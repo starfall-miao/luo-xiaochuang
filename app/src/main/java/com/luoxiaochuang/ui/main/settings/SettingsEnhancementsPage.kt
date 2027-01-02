@@ -84,7 +84,7 @@ fun EnhancementsPage(
                         options = listOf("收起到侧边栏", "变成悬浮球"),
                         selectedIndex = if (viewModel.minimizeMode == MinimizeMode.SIDEBAR) 0 else 1,
                         onSelected = { index ->
-                            viewModel.setMinimizeMode(
+                            viewModel.updateMinimizeMode(
                                 if (index == 0) MinimizeMode.SIDEBAR else MinimizeMode.MINI_BALL,
                             )
                         },
@@ -108,7 +108,7 @@ fun EnhancementsPage(
                         value = viewModel.miniBallSizeDp.toFloat(),
                         valueRange = 32f..96f,
                         steps = 15,
-                        onValueChange = { viewModel.setMiniBallSizeDp(it.roundToInt()) },
+                        onValueChange = { viewModel.updateMiniBallSizeDp(it.roundToInt()) },
                     )
                     SliderRow(
                         title = "透明度",
@@ -116,7 +116,7 @@ fun EnhancementsPage(
                         value = viewModel.miniBallTransparency.toFloat(),
                         valueRange = 0f..10f,
                         steps = 9,
-                        onValueChange = { viewModel.setMiniBallTransparency(it.roundToInt()) },
+                        onValueChange = { viewModel.updateMiniBallTransparency(it.roundToInt()) },
                     )
                     SettingNote("仅在收起方式为「变成悬浮球」时生效；透明度数值越大越透明。")
                 }
@@ -142,7 +142,7 @@ fun EnhancementsPage(
                             WindowPlacement.CENTER -> 2
                         },
                         onSelected = { index ->
-                            viewModel.setWindowPlacement(
+                            viewModel.updateWindowPlacement(
                                 when (index) {
                                     0 -> WindowPlacement.MEMORY
                                     1 -> WindowPlacement.CASCADE
@@ -174,7 +174,7 @@ fun EnhancementsPage(
                         options = listOf("等比例", "自由"),
                         selectedIndex = if (viewModel.dotScaleMode == ScaleMode.PROPORTIONAL) 0 else 1,
                         onSelected = { index ->
-                            viewModel.setDotScaleMode(
+                            viewModel.updateDotScaleMode(
                                 if (index == 0) ScaleMode.PROPORTIONAL else ScaleMode.FREE,
                             )
                         },
@@ -193,7 +193,7 @@ fun EnhancementsPage(
                         options = listOf("等比例", "自由"),
                         selectedIndex = if (viewModel.cornerScaleMode == ScaleMode.PROPORTIONAL) 0 else 1,
                         onSelected = { index ->
-                            viewModel.setCornerScaleMode(
+                            viewModel.updateCornerScaleMode(
                                 if (index == 0) ScaleMode.PROPORTIONAL else ScaleMode.FREE,
                             )
                         },
@@ -277,7 +277,7 @@ private fun SidebarCard(viewModel: MainViewModel) {
             title = "全局侧边栏",
             description = "在所有应用上方显示一根贴边手柄，随时呼出小窗面板。",
             checked = viewModel.sidebarEnabled,
-            onCheckedChange = { viewModel.setSidebarEnabled(it) },
+            onCheckedChange = { viewModel.updateSidebarEnabled(it) },
         )
         SettingNote("手柄贴边吸附；未授予悬浮窗权限时不会显示。")
         if (!viewModel.overlayGranted) {
@@ -296,7 +296,7 @@ private fun SidebarCard(viewModel: MainViewModel) {
             SegmentedControl(
                 options = listOf("左侧", "右侧"),
                 selectedIndex = if (viewModel.sidebarSide < 0) 0 else 1,
-                onSelected = { index -> viewModel.setSidebarSide(if (index == 0) -1 else 1) },
+                onSelected = { index -> viewModel.updateSidebarSide(if (index == 0) -1 else 1) },
             )
             Spacer(Modifier.height(10.dp))
             SliderRow(
@@ -304,28 +304,28 @@ private fun SidebarCard(viewModel: MainViewModel) {
                 valueLabel = "${viewModel.sidebarLengthDp} dp",
                 value = viewModel.sidebarLengthDp.toFloat(),
                 valueRange = 24f..480f,
-                onValueChange = { viewModel.setSidebarLengthDp(it.roundToInt()) },
+                onValueChange = { viewModel.updateSidebarLengthDp(it.roundToInt()) },
             )
             SliderRow(
                 title = "宽度",
                 valueLabel = "${viewModel.sidebarWidthDp} dp",
                 value = viewModel.sidebarWidthDp.toFloat(),
                 valueRange = 2f..48f,
-                onValueChange = { viewModel.setSidebarWidthDp(it.roundToInt()) },
+                onValueChange = { viewModel.updateSidebarWidthDp(it.roundToInt()) },
             )
             SliderRow(
                 title = "X偏移",
                 valueLabel = "${viewModel.sidebarPosXDp} dp",
                 value = viewModel.sidebarPosXDp.toFloat(),
                 valueRange = 0f..240f,
-                onValueChange = { viewModel.setSidebarPosXDp(it.roundToInt()) },
+                onValueChange = { viewModel.updateSidebarPosXDp(it.roundToInt()) },
             )
             SliderRow(
                 title = "Y偏移",
                 valueLabel = "${viewModel.sidebarPosYDp} dp",
                 value = viewModel.sidebarPosYDp.toFloat(),
                 valueRange = -480f..480f,
-                onValueChange = { viewModel.setSidebarPosYDp(it.roundToInt()) },
+                onValueChange = { viewModel.updateSidebarPosYDp(it.roundToInt()) },
             )
             SliderRow(
                 title = "透明度",
@@ -333,7 +333,7 @@ private fun SidebarCard(viewModel: MainViewModel) {
                 value = viewModel.sidebarTransparency.toFloat(),
                 valueRange = 0f..10f,
                 steps = 9,
-                onValueChange = { viewModel.setSidebarTransparency(it.roundToInt()) },
+                onValueChange = { viewModel.updateSidebarTransparency(it.roundToInt()) },
             )
             SettingNote("透明度数值越大，手柄越透明。")
             Spacer(Modifier.height(8.dp))
@@ -342,13 +342,13 @@ private fun SidebarCard(viewModel: MainViewModel) {
                 title = "锁定X",
                 description = "锁定水平位置，避免横向误拖动。",
                 checked = viewModel.sidebarLockX,
-                onCheckedChange = { viewModel.setSidebarLockX(it) },
+                onCheckedChange = { viewModel.updateSidebarLockX(it) },
             )
             SwitchRow(
                 title = "锁定Y",
                 description = "锁定垂直位置，避免上下误拖动。",
                 checked = viewModel.sidebarLockY,
-                onCheckedChange = { viewModel.setSidebarLockY(it) },
+                onCheckedChange = { viewModel.updateSidebarLockY(it) },
             )
         }
     }

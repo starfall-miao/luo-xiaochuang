@@ -153,7 +153,7 @@ fun PersonalizationPage(viewModel: MainViewModel, onBack: () -> Unit) {
                         valueLabel = "${viewModel.windowCornerRadiusDp} dp",
                         value = viewModel.windowCornerRadiusDp.toFloat(),
                         valueRange = 0f..36f,
-                        onValueChange = { viewModel.setWindowCornerRadiusDp(it.roundToInt()) },
+                        onValueChange = { viewModel.updateWindowCornerRadiusDp(it.roundToInt()) },
                     )
                     Spacer(Modifier.height(4.dp))
                     SliderRow(
@@ -161,7 +161,7 @@ fun PersonalizationPage(viewModel: MainViewModel, onBack: () -> Unit) {
                         valueLabel = "${(viewModel.windowOpacity * 100f).roundToInt()}%",
                         value = viewModel.windowOpacity,
                         valueRange = 0.4f..1f,
-                        onValueChange = { viewModel.setWindowOpacity(it) },
+                        onValueChange = { viewModel.updateWindowOpacity(it) },
                     )
                     Spacer(Modifier.height(2.dp))
                     SettingNote("不透明度越低，小窗越通透；40% 是当前允许的最小值。")

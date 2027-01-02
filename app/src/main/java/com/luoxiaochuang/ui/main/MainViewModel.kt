@@ -404,13 +404,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         preferences.saveFloatingNavBar(enabled)
     }
 
-    fun setWindowCornerRadiusDp(value: Int) {
+    fun updateWindowCornerRadiusDp(value: Int) {
         val coerced = value.coerceIn(0, 36)
         windowCornerRadiusDp = coerced
         preferences.saveWindowCornerRadiusDp(coerced)
     }
 
-    fun setWindowOpacity(value: Float) {
+    fun updateWindowOpacity(value: Float) {
         val coerced = value.coerceIn(0.4f, 1f)
         windowOpacity = coerced
         preferences.saveWindowOpacity(coerced)
@@ -420,7 +420,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // Window behaviour
     // ---------------------------------------------------------------------
 
-    fun setWindowPlacement(placement: WindowPlacement) {
+    fun updateWindowPlacement(placement: WindowPlacement) {
         windowPlacement = placement
         preferences.saveWindowPlacement(placement)
     }
@@ -436,28 +436,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         preferences.saveBottomDoubleTapAction(action)
     }
 
-    fun setDotScaleMode(mode: ScaleMode) {
+    fun updateDotScaleMode(mode: ScaleMode) {
         dotScaleMode = mode
         preferences.saveDotScaleMode(mode)
     }
 
-    fun setCornerScaleMode(mode: ScaleMode) {
+    fun updateCornerScaleMode(mode: ScaleMode) {
         cornerScaleMode = mode
         preferences.saveCornerScaleMode(mode)
     }
 
-    fun setMinimizeMode(mode: MinimizeMode) {
+    fun updateMinimizeMode(mode: MinimizeMode) {
         minimizeMode = mode
         preferences.saveMinimizeMode(mode)
     }
 
-    fun setMiniBallSizeDp(value: Int) {
+    fun updateMiniBallSizeDp(value: Int) {
         val coerced = value.coerceIn(32, 96)
         miniBallSizeDp = coerced
         preferences.saveMiniBallSizeDp(coerced)
     }
 
-    fun setMiniBallTransparency(value: Int) {
+    fun updateMiniBallTransparency(value: Int) {
         val coerced = value.coerceIn(0, 10)
         miniBallTransparency = coerced
         preferences.saveMiniBallTransparency(coerced)
@@ -467,7 +467,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // Global sidebar
     // ---------------------------------------------------------------------
 
-    fun setSidebarEnabled(enabled: Boolean) {
+    fun updateSidebarEnabled(enabled: Boolean) {
         sidebarEnabled = enabled
         preferences.saveSidebarEnabled(enabled)
         if (enabled && !overlayGranted) {
@@ -477,47 +477,47 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         syncSidebarService()
     }
 
-    fun setSidebarSide(side: Int) {
+    fun updateSidebarSide(side: Int) {
         val normalized = if (side < 0) -1 else 1
         sidebarSide = normalized
         preferences.saveSidebarSide(normalized)
     }
 
-    fun setSidebarLengthDp(value: Int) {
+    fun updateSidebarLengthDp(value: Int) {
         val coerced = value.coerceIn(24, 480)
         sidebarLengthDp = coerced
         preferences.saveSidebarLengthDp(coerced)
     }
 
-    fun setSidebarWidthDp(value: Int) {
+    fun updateSidebarWidthDp(value: Int) {
         val coerced = value.coerceIn(2, 48)
         sidebarWidthDp = coerced
         preferences.saveSidebarWidthDp(coerced)
     }
 
-    fun setSidebarPosXDp(value: Int) {
+    fun updateSidebarPosXDp(value: Int) {
         val coerced = value.coerceIn(0, 240)
         sidebarPosXDp = coerced
         preferences.saveSidebarPosXDp(coerced)
     }
 
-    fun setSidebarPosYDp(value: Int) {
+    fun updateSidebarPosYDp(value: Int) {
         val coerced = value.coerceIn(-480, 480)
         sidebarPosYDp = coerced
         preferences.saveSidebarPosYDp(coerced)
     }
 
-    fun setSidebarLockX(locked: Boolean) {
+    fun updateSidebarLockX(locked: Boolean) {
         sidebarLockX = locked
         preferences.saveSidebarLockX(locked)
     }
 
-    fun setSidebarLockY(locked: Boolean) {
+    fun updateSidebarLockY(locked: Boolean) {
         sidebarLockY = locked
         preferences.saveSidebarLockY(locked)
     }
 
-    fun setSidebarTransparency(value: Int) {
+    fun updateSidebarTransparency(value: Int) {
         val coerced = value.coerceIn(0, 10)
         sidebarTransparency = coerced
         preferences.saveSidebarTransparency(coerced)
