@@ -114,13 +114,21 @@ jobs:
             cp "$apk" "$out"
             "$APKSIGNER" verify --verbose "$out" >/dev/null
             if [ -z "$cert_sha256" ]; then
-              cert_sha256=$("$APKSIGNER" verify --print-certs "$out" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n 1)
+              cert_sha256=$("$APKSIGNER" verify --print-certs "$out" 2>&1 \
+                | tr -d '\r' \
+                | awk -F': ' '/certificate SHA-256 digest/{print $NF; exit}' \
+                | tr -d ' :' \
+                | tr '[:lower:]' '[:upper:]')
             fi
             echo "verified: $out"
             count=$((count + 1))
           done
           if [ "$count" -eq 0 ]; then
             echo "::error::No release APKs were produced"
+            exit 1
+          fi
+          if [ -z "$cert_sha256" ]; then
+            echo "::error::Could not read the signing certificate fingerprint"
             exit 1
           fi
           printf '%s\n' "$cert_sha256" > dist/CERT_SHA256.txt
