@@ -201,13 +201,14 @@ internal class RootlessMiniBall(
     private fun loadAppIcon(): Drawable {
         val pm = appContext.packageManager
         val launcherApps = runCatching { appContext.getSystemService(LauncherApps::class.java) }.getOrNull()
-        val fromUser = runCatching {
-            launcherApps?.getApplicationInfo(
-                packageName,
-                0,
-                RootlessUserHandle.resolve(appContext, userId),
-            )?.loadIcon(pm)
-        }.getOrNull()
+        val userHandle = RootlessUserHandle.resolve(appContext, userId)
+        val fromUser = if (userHandle != null) {
+            runCatching {
+                launcherApps?.getApplicationInfo(packageName, 0, userHandle)?.loadIcon(pm)
+            }.getOrNull()
+        } else {
+            null
+        }
         if (fromUser != null) return fromUser
         val fromPackage = runCatching { pm.getApplicationIcon(packageName) }.getOrNull()
         if (fromPackage != null) return fromPackage

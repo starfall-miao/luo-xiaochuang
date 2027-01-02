@@ -191,18 +191,6 @@ internal fun luoLightColorScheme(seed: Color): ColorScheme {
         surfaceContainerHighest = LightSurfaceContainerHighest,
         surfaceContainerLow = LightSurfaceContainerLow,
         surfaceContainerLowest = LightSurfaceContainerLowest,
-        primaryFixed = primaryFixed,
-        primaryFixedDim = primaryFixedDim,
-        onPrimaryFixed = onPrimaryFixed,
-        onPrimaryFixedVariant = onPrimaryFixedVariant,
-        secondaryFixed = secondaryFixed,
-        secondaryFixedDim = secondaryFixedDim,
-        onSecondaryFixed = onSecondaryFixed,
-        onSecondaryFixedVariant = onSecondaryFixedVariant,
-        tertiaryFixed = tertiaryFixed,
-        tertiaryFixedDim = tertiaryFixedDim,
-        onTertiaryFixed = onTertiaryFixed,
-        onTertiaryFixedVariant = onTertiaryFixedVariant,
     )
 }
 
@@ -278,18 +266,6 @@ internal fun luoDarkColorScheme(seed: Color, pureBlack: Boolean = false): ColorS
         surfaceContainerHighest = if (pureBlack) PureBlackSurfaceContainerHighest else DarkSurfaceContainerHighest,
         surfaceContainerLow = if (pureBlack) PureBlackSurfaceContainerLow else DarkSurfaceContainerLow,
         surfaceContainerLowest = if (pureBlack) PureBlackSurfaceContainerLowest else DarkSurfaceContainerLowest,
-        primaryFixed = primaryFixed,
-        primaryFixedDim = primaryFixedDim,
-        onPrimaryFixed = onPrimaryFixed,
-        onPrimaryFixedVariant = onPrimaryFixedVariant,
-        secondaryFixed = secondaryFixed,
-        secondaryFixedDim = secondaryFixedDim,
-        onSecondaryFixed = onSecondaryFixed,
-        onSecondaryFixedVariant = onSecondaryFixedVariant,
-        tertiaryFixed = tertiaryFixed,
-        tertiaryFixedDim = tertiaryFixedDim,
-        onTertiaryFixed = onTertiaryFixed,
-        onTertiaryFixedVariant = onTertiaryFixedVariant,
     )
 }
 
