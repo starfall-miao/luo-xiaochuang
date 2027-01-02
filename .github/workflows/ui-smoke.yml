@@ -80,19 +80,12 @@ jobs:
             sleep 5
             adb exec-out screencap -p > docs/screenshots/03-settings.png
 
-            tap_text() {
-              adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-              adb shell cat /sdcard/ui.xml > /tmp/ui.xml
-              coords=$(python3 .github/scripts/ui_tap_text.py /tmp/ui.xml "$1")
-              set -- $coords
-              adb shell input tap "$1" "$2"
-            }
-            tap_text "个性化设置"
+            bash .github/scripts/ui_tap_text.sh "个性化设置"
             sleep 3
             adb exec-out screencap -p > docs/screenshots/06-personalization.png
             adb shell input keyevent 4
             sleep 2
-            tap_text "增强功能"
+            bash .github/scripts/ui_tap_text.sh "增强功能"
             sleep 3
             adb exec-out screencap -p > docs/screenshots/07-enhancements.png
             adb shell input keyevent 4
