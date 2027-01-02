@@ -63,11 +63,12 @@ import com.luoxiaochuang.ui.theme.LuoSuccess
 fun DashboardCard(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.surfaceContainerLow,
-    padding: PaddingValues = PaddingValues(18.dp),
+    padding: PaddingValues = luoDashboardCardPadding(),
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(24.dp)
+    val tablet = isLuoTabletWindow()
+    val shape = RoundedCornerShape(if (tablet) 20.dp else 24.dp)
     val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
     if (onClick != null) {
         Surface(
@@ -100,6 +101,7 @@ fun SectionCard(
     onAction: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val tablet = isLuoTabletWindow()
     DashboardCard(modifier = modifier) {
         if (title != null) {
             Row(
@@ -114,13 +116,23 @@ fun SectionCard(
                 if (actionLabel != null && onAction != null) {
                     TextButton(
                         onClick = onAction,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                        contentPadding = PaddingValues(
+                            horizontal = if (tablet) 6.dp else 8.dp,
+                            vertical = 2.dp,
+                        ),
                     ) {
-                        Text(actionLabel, style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            text = actionLabel,
+                            style = if (tablet) {
+                                MaterialTheme.typography.labelMedium
+                            } else {
+                                MaterialTheme.typography.labelLarge
+                            },
+                        )
                     }
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(if (tablet) 8.dp else 10.dp))
         }
         content()
     }
@@ -143,6 +155,7 @@ fun SettingEntryRow(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val tablet = isLuoTabletWindow()
     val alpha = if (enabled) 1f else 0.45f
     val base = if (onClick != null) {
         modifier
@@ -152,16 +165,19 @@ fun SettingEntryRow(
         modifier.fillMaxWidth()
     }
     Row(
-        modifier = base.padding(horizontal = 14.dp, vertical = 12.dp),
+        modifier = base.padding(
+            horizontal = if (tablet) 12.dp else 14.dp,
+            vertical = if (tablet) 10.dp else 12.dp,
+        ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconBadge(
             icon = icon,
-            size = 38.dp,
+            size = if (tablet) 34.dp else 38.dp,
             container = container,
             tint = tint.copy(alpha = alpha),
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(if (tablet) 10.dp else 12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
@@ -169,7 +185,7 @@ fun SettingEntryRow(
                 color = scheme.onSurface.copy(alpha = alpha),
             )
             if (subtitle != null) {
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(if (tablet) 1.dp else 2.dp))
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
@@ -184,7 +200,7 @@ fun SettingEntryRow(
                 imageVector = Icons.Rounded.ChevronRight,
                 contentDescription = null,
                 tint = scheme.onSurfaceVariant.copy(alpha = alpha),
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(if (tablet) 18.dp else 20.dp),
             )
         }
     }
@@ -201,6 +217,7 @@ fun PillButton(
     tonal: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val tablet = isLuoTabletWindow()
     val container = when {
         !enabled -> scheme.surfaceContainerHigh
         tonal -> scheme.primaryContainer
@@ -220,7 +237,10 @@ fun PillButton(
         contentColor = content,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            modifier = Modifier.padding(
+                horizontal = if (tablet) 12.dp else 14.dp,
+                vertical = if (tablet) 7.dp else 8.dp,
+            ),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -229,13 +249,17 @@ fun PillButton(
                     imageVector = icon,
                     contentDescription = null,
                     tint = content,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(if (tablet) 15.dp else 16.dp),
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(if (tablet) 5.dp else 6.dp))
             }
             Text(
                 text = text,
-                style = MaterialTheme.typography.labelLarge,
+                style = if (tablet) {
+                    MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+                } else {
+                    MaterialTheme.typography.labelLarge
+                },
                 color = content,
                 maxLines = 1,
             )
@@ -393,11 +417,15 @@ fun InfoTile(
     container: Color = MaterialTheme.colorScheme.surfaceContainer,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val tablet = isLuoTabletWindow()
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(if (tablet) 14.dp else 16.dp))
             .background(container)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(
+                horizontal = if (tablet) 10.dp else 12.dp,
+                vertical = if (tablet) 8.dp else 10.dp,
+            ),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
@@ -405,9 +433,9 @@ fun InfoTile(
                     imageVector = icon,
                     contentDescription = null,
                     tint = accent,
-                    modifier = Modifier.size(14.dp),
+                    modifier = Modifier.size(if (tablet) 13.dp else 14.dp),
                 )
-                Spacer(Modifier.width(5.dp))
+                Spacer(Modifier.width(if (tablet) 4.dp else 5.dp))
             }
             Text(
                 text = label,
@@ -417,16 +445,16 @@ fun InfoTile(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(if (tablet) 3.dp else 4.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (good != null) {
                 Box(
                     modifier = Modifier
-                        .size(6.dp)
+                        .size(if (tablet) 5.dp else 6.dp)
                         .clip(CircleShape)
                         .background(if (good) LuoSuccess else scheme.error),
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(if (tablet) 5.dp else 6.dp))
             }
             Text(
                 text = value,
@@ -437,7 +465,7 @@ fun InfoTile(
             )
         }
         if (caption != null) {
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(if (tablet) 1.dp else 2.dp))
             Text(
                 text = caption,
                 style = MaterialTheme.typography.labelSmall,
@@ -527,16 +555,20 @@ fun StatTile(
     accent: Color = MaterialTheme.colorScheme.primary,
 ) {
     val scheme = MaterialTheme.colorScheme
-    DashboardCard(modifier = modifier, padding = PaddingValues(16.dp)) {
+    val tablet = isLuoTabletWindow()
+    DashboardCard(
+        modifier = modifier,
+        padding = if (tablet) PaddingValues(12.dp) else PaddingValues(16.dp),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
                 IconBadge(
                     icon = icon,
-                    size = 30.dp,
+                    size = if (tablet) 26.dp else 30.dp,
                     container = scheme.surfaceContainer,
                     tint = accent,
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(if (tablet) 7.dp else 8.dp))
             }
             Text(
                 text = label,
@@ -546,11 +578,15 @@ fun StatTile(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(if (tablet) 8.dp else 10.dp))
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 text = value,
-                style = MaterialTheme.typography.headlineMedium,
+                style = if (tablet) {
+                    MaterialTheme.typography.headlineSmall
+                } else {
+                    MaterialTheme.typography.headlineMedium
+                },
                 fontWeight = FontWeight.Bold,
                 color = scheme.onSurface,
                 maxLines = 1,
@@ -561,22 +597,22 @@ fun StatTile(
                     text = unit,
                     style = MaterialTheme.typography.labelMedium,
                     color = scheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 4.dp),
+                    modifier = Modifier.padding(bottom = if (tablet) 3.dp else 4.dp),
                 )
             }
         }
         if (sparkline.size >= 2) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(if (tablet) 6.dp else 8.dp))
             MiniSparkline(
                 values = sparkline,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(26.dp),
+                    .height(if (tablet) 22.dp else 26.dp),
                 color = accent,
             )
         }
         if (caption != null) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(if (tablet) 4.dp else 6.dp))
             Text(
                 text = caption,
                 style = MaterialTheme.typography.labelSmall,

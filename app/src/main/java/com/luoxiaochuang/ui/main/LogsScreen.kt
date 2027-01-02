@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,6 +51,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luoxiaochuang.ui.components.IconBadge
+import com.luoxiaochuang.ui.components.LuoBreakpoints
 import com.luoxiaochuang.ui.components.LuoCircleButton
 import com.luoxiaochuang.ui.components.PillButton
 import com.luoxiaochuang.ui.components.ScreenHeader
@@ -61,6 +64,7 @@ private val LogWarningMarkers = listOf("warn", "warning", "警告")
  * FlClash-style log viewer: title bar with a round refresh action, capsule
  * export/clear actions and a rounded terminal card with monospaced, selectable
  * output. Errors are tinted so failures stand out without losing plain text.
+ * On tablets the page is centred, limited in width and tightened up.
  */
 @Composable
 fun LogsScreen(viewModel: MainViewModel) {
@@ -76,158 +80,177 @@ fun LogsScreen(viewModel: MainViewModel) {
         if (uri != null) viewModel.exportLogs(context, uri)
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 20.dp),
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter,
     ) {
-        ScreenHeader(
-            title = "运行日志",
-            subtitle = "免root 引擎的启动命令与运行输出",
-            trailing = {
-                LuoCircleButton(
-                    icon = Icons.Rounded.Refresh,
-                    contentDescription = "刷新日志",
-                    onClick = { viewModel.refreshLogs() },
-                )
-            },
-        )
-
-        Spacer(Modifier.height(14.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (logs.isNotBlank()) {
-                                LuoSuccess
-                            } else {
-                                MaterialTheme.colorScheme.outline
-                            },
-                        ),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = if (logs.isBlank()) "暂无输出" else "$lineCount 行",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
-            PillButton(
-                text = "导出",
-                onClick = { saveLauncher.launch("luo-xiaochuang-log.txt") },
-                icon = Icons.Rounded.Save,
-                enabled = logs.isNotBlank(),
-                tonal = true,
-            )
-            PillButton(
-                text = "清空",
-                onClick = { showClearDialog = true },
-                icon = Icons.Rounded.DeleteOutline,
-                enabled = logs.isNotBlank(),
-                tonal = true,
-            )
+        val expanded = maxWidth >= LuoBreakpoints.EXPANDED_MIN_WIDTH_DP.dp
+        val tablet = maxWidth >= LuoBreakpoints.MEDIUM_MIN_WIDTH_DP.dp
+        val contentModifier = when {
+            expanded -> Modifier
+                .widthIn(max = LuoBreakpoints.LOGS_MAX_WIDTH_DP.dp)
+                .fillMaxSize()
+            tablet -> Modifier
+                .widthIn(max = LuoBreakpoints.LOGS_MEDIUM_MAX_WIDTH_DP.dp)
+                .fillMaxSize()
+            else -> Modifier.fillMaxSize()
         }
 
-        Spacer(Modifier.height(12.dp))
-
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .padding(bottom = 116.dp),
-            shape = RoundedCornerShape(26.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+        Column(
+            modifier = contentModifier.padding(horizontal = if (tablet) 24.dp else 20.dp),
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
+            ScreenHeader(
+                title = "运行日志",
+                subtitle = "免root 引擎的启动命令与运行输出",
+                trailing = {
+                    LuoCircleButton(
+                        icon = Icons.Rounded.Refresh,
+                        contentDescription = "刷新日志",
+                        onClick = { viewModel.refreshLogs() },
+                        size = if (tablet) 38.dp else 44.dp,
+                    )
+                },
+            )
+
+            Spacer(Modifier.height(if (tablet) 10.dp else 14.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconBadge(
-                        icon = Icons.Rounded.Terminal,
-                        size = 30.dp,
-                        container = MaterialTheme.colorScheme.surfaceContainer,
-                        tint = MaterialTheme.colorScheme.primary,
+                    Box(
+                        modifier = Modifier
+                            .size(if (tablet) 6.dp else 7.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (logs.isNotBlank()) {
+                                    LuoSuccess
+                                } else {
+                                    MaterialTheme.colorScheme.outline
+                                },
+                            ),
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "引擎输出",
-                        style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = "$lineCount 行",
-                        style = MaterialTheme.typography.labelSmall,
+                        text = if (logs.isBlank()) "暂无输出" else "$lineCount 行",
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
                     )
                 }
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                PillButton(
+                    text = "导出",
+                    onClick = { saveLauncher.launch("luo-xiaochuang-log.txt") },
+                    icon = Icons.Rounded.Save,
+                    enabled = logs.isNotBlank(),
+                    tonal = true,
                 )
-                when {
-                    logs.isBlank() -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
-                                modifier = Modifier.padding(28.dp),
+                PillButton(
+                    text = "清空",
+                    onClick = { showClearDialog = true },
+                    icon = Icons.Rounded.DeleteOutline,
+                    enabled = logs.isNotBlank(),
+                    tonal = true,
+                )
+            }
+
+            Spacer(Modifier.height(if (tablet) 8.dp else 12.dp))
+
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(bottom = if (tablet) 108.dp else 116.dp),
+                shape = RoundedCornerShape(if (tablet) 22.dp else 26.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                horizontal = if (tablet) 14.dp else 16.dp,
+                                vertical = if (tablet) 10.dp else 12.dp,
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconBadge(
+                            icon = Icons.Rounded.Terminal,
+                            size = if (tablet) 28.dp else 30.dp,
+                            container = MaterialTheme.colorScheme.surfaceContainer,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(Modifier.width(if (tablet) 6.dp else 8.dp))
+                        Text(
+                            text = "引擎输出",
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "$lineCount 行",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                    )
+                    when {
+                        logs.isBlank() -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                                contentAlignment = Alignment.Center,
                             ) {
-                                IconBadge(
-                                    icon = Icons.Rounded.Terminal,
-                                    size = 52.dp,
-                                    container = MaterialTheme.colorScheme.surfaceContainer,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Spacer(Modifier.height(12.dp))
-                                Text("暂无日志", style = MaterialTheme.typography.titleMedium)
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = "完成 Shizuku 授权或打开小窗后，命令与输出会出现在这里。",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                    modifier = Modifier.padding(if (tablet) 24.dp else 28.dp),
+                                ) {
+                                    IconBadge(
+                                        icon = Icons.Rounded.Terminal,
+                                        size = if (tablet) 46.dp else 52.dp,
+                                        container = MaterialTheme.colorScheme.surfaceContainer,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Spacer(Modifier.height(if (tablet) 10.dp else 12.dp))
+                                    Text("暂无日志", style = MaterialTheme.typography.titleMedium)
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = "完成 Shizuku 授权或打开小窗后，命令与输出会出现在这里。",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
-                    }
-                    else -> {
-                        SelectionContainer(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                        ) {
-                            Column(
+                        else -> {
+                            SelectionContainer(
                                 modifier = Modifier
-                                    .fillMaxSize()
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(16.dp),
+                                    .fillMaxWidth()
+                                    .weight(1f),
                             ) {
-                                Text(
-                                    text = rememberLogText(logs),
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 11.5.sp,
-                                    lineHeight = 17.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(if (tablet) 14.dp else 16.dp),
+                                ) {
+                                    Text(
+                                        text = rememberLogText(logs),
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = if (tablet) 11.sp else 11.5.sp,
+                                        lineHeight = if (tablet) 16.sp else 17.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
                     }

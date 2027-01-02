@@ -13,6 +13,9 @@
     <dimen name="rootless_top_action_padding">4dp</dimen>
     <dimen name="rootless_title_text_size">12sp</dimen>
     <dimen name="rootless_dot_handle_size">28dp</dimen>
+    <dimen name="rootless_zoom_handle_width">40dp</dimen>
+    <dimen name="rootless_zoom_icon_size">22dp</dimen>
     <dimen name="rootless_side_handle_width">16dp</dimen>
     <dimen name="rootless_side_handle_height">64dp</dimen>
+    <dimen name="rootless_window_stroke_width">1dp</dimen>
 </resources>

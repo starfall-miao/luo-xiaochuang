@@ -30,7 +30,6 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.annotation.RequiresApi
-import androidx.cardview.widget.CardView
 import com.luoxiaochuang.R
 import com.luoxiaochuang.data.LuoPreferences
 import com.luoxiaochuang.data.MinimizeMode
@@ -64,7 +63,9 @@ import kotlin.math.roundToInt
  *
  * Responsibilities added on top of the original 0.2.0 engine:
  *  - per-app position/size memory (WindowPlacement MEMORY/CASCADE/CENTER),
- *  - dragging (top bar / bottom middle) and scaling (side handles / bottom dots, proportional or free),
+ *  - dragging (top bar / bottom middle), window scaling (side handles and the bottom-left dot,
+ *    proportional or free) and content scale (the bottom-right handle changes the VirtualDisplay
+ *    density without changing the window's pixel size),
  *  - three configurable top-bar actions plus a configurable bottom-bar double tap,
  *  - collapse into a sidebar entry or a draggable floating ball while the virtual display and the
  *    app keep running; restoring re-attaches the overlay and re-binds the same virtual display,
@@ -87,7 +88,7 @@ class RootlessFreeformWindow(
     private val touchSlop = ViewConfiguration.get(appContext).scaledTouchSlop
 
     private val rootView: View
-    private val cardView: CardView
+    private val windowFrame: RootlessWindowFrame
     private val textureView: TextureView
     private val loadingView: ProgressBar
     private val topBar: View
@@ -109,6 +110,11 @@ class RootlessFreeformWindow(
     private var contentHeight = 0
     private var posX = 0
     private var posY = 0
+    /** Per-window content scale: VirtualDisplay density. Window pixel size does not depend on it. */
+    private var densityDpi: Int = spec.densityDpi.coerceIn(
+        LuoPreferences.MIN_DPI,
+        LuoPreferences.MAX_DPI,
+    )
     private var windowParams: WindowManager.LayoutParams? = null
 
     private var virtualDisplay: VirtualDisplay? = null
@@ -117,6 +123,7 @@ class RootlessFreeformWindow(
     private var displayId = Display.INVALID_DISPLAY
     private var lastDisplayWidth = 0
     private var lastDisplayHeight = 0
+    private var lastDisplayDensity = 0
 
     private var attached = false
     private var collapsed = false
@@ -141,6 +148,13 @@ class RootlessFreeformWindow(
     private var scaleMode = ScaleMode.PROPORTIONAL
     private var scaleChanged = false
     private var lastScaleCommitUptime = 0L
+
+    // Content-scale (bottom-bar right handle) gesture state.
+    private var contentScaleDragging = false
+    private var contentScaleStartRawY = 0f
+    private var contentScaleStartDpi = 0
+    private var contentScaleChanged = false
+    private var lastContentScaleApplyUptime = 0L
 
     private val doubleTapDetector = GestureDetector(
         appContext,
@@ -193,7 +207,7 @@ class RootlessFreeformWindow(
     init {
         val inflater = LayoutInflater.from(appContext)
         rootView = inflater.inflate(R.layout.view_rootless_window, null)
-        cardView = rootView.findViewById(R.id.windowCard)
+        windowFrame = rootView as RootlessWindowFrame
         textureView = rootView.findViewById(R.id.textureView)
         loadingView = rootView.findViewById(R.id.loadingView)
         topBar = rootView.findViewById(R.id.topBar)
@@ -251,7 +265,7 @@ class RootlessFreeformWindow(
             handleScaleTouch(ScaleHandle.LEFT_DOT, event)
         }
         rightDot.setOnTouchListener { _, event ->
-            handleScaleTouch(ScaleHandle.RIGHT_DOT, event)
+            handleContentScaleTouch(event)
         }
 
         textureView.setOnTouchListener { _, event ->
@@ -471,6 +485,7 @@ class RootlessFreeformWindow(
         displayId = Display.INVALID_DISPLAY
         lastDisplayWidth = 0
         lastDisplayHeight = 0
+        lastDisplayDensity = 0
         runCatching { scope.cancel() }
         if (notifyDismissed) onDismissed()
     }
@@ -495,8 +510,9 @@ class RootlessFreeformWindow(
     private fun contentBounds(): Pair<IntRange, IntRange> {
         val maxWidth = screenWidth.coerceAtLeast(1)
         val maxHeight = (screenHeight - chromeHeight).coerceAtLeast(1)
-        // Minimum width fits the bottom bar's close/back buttons and the two dot handles; minimum
-        // height is the generous 240px/120dp floor. Both are clamped to the current screen.
+        // Minimum width fits the bottom bar's close/back buttons, the left resize dot and the
+        // right content-scale handle; minimum height is the generous 240px/120dp floor. Both are
+        // clamped to the current screen.
         val minWidth = max(LuoPreferences.MIN_SIDE, dp(MIN_CONTENT_WIDTH_DP))
         val minHeight = max(LuoPreferences.MIN_SIDE, dp(MIN_CONTENT_HEIGHT_DP))
         return (min(maxWidth, minWidth)..maxWidth) to (min(maxHeight, minHeight)..maxHeight)
@@ -523,6 +539,9 @@ class RootlessFreeformWindow(
         val requestedHeight = memory?.heightPx ?: spec.heightPx
         contentWidth = requestedWidth.coerceIn(widthRange.first, widthRange.last)
         contentHeight = requestedHeight.coerceIn(heightRange.first, heightRange.last)
+        // Content scale: the per-app memory wins (if it ever stored one), else the window config.
+        densityDpi = (memory?.densityDpi?.takeIf { it > 0 } ?: spec.densityDpi)
+            .coerceIn(LuoPreferences.MIN_DPI, LuoPreferences.MAX_DPI)
         val windowHeight = contentHeight + chromeHeight
         val offset = cascade * dp(CASCADE_OFFSET_DP)
         val centeredX = (screenWidth - contentWidth) / 2
@@ -590,13 +609,17 @@ class RootlessFreeformWindow(
             runCatching { textureView.surfaceTexture?.setDefaultBufferSize(contentWidth, contentHeight) }
         }
         val display = virtualDisplay
-        if (display != null && (lastDisplayWidth != contentWidth || lastDisplayHeight != contentHeight)) {
+        if (display != null && (lastDisplayWidth != contentWidth ||
+                lastDisplayHeight != contentHeight ||
+                lastDisplayDensity != densityDpi)
+        ) {
             val resized = runCatching {
-                display.resize(contentWidth, contentHeight, spec.densityDpi)
+                display.resize(contentWidth, contentHeight, densityDpi)
             }.isSuccess
             if (resized) {
                 lastDisplayWidth = contentWidth
                 lastDisplayHeight = contentHeight
+                lastDisplayDensity = densityDpi
             }
         }
     }
@@ -607,15 +630,16 @@ class RootlessFreeformWindow(
         runCatching {
             prefs.saveWindowMemory(
                 spec.key,
-                WindowMemory(posX, posY, contentWidth, contentHeight),
+                WindowMemory(posX, posY, contentWidth, contentHeight, densityDpi),
             )
         }
     }
 
     private fun applyAppearance() {
-        // The bars keep an opaque surface colour, so the window transparency (root alpha) does not
-        // wash out their contrast more than the user asked for.
-        runCatching { cardView.radius = dp(prefs.windowCornerRadiusDp()).toFloat() }
+        // RootlessWindowFrame paints the surface fill + thin inner border and clips the top bar,
+        // the TextureView content and the bottom bar to one rounded outline (radius 0 = square).
+        // There is no elevation, so no shadow can be cut off at the overlay window bounds.
+        runCatching { windowFrame.cornerRadiusPx = dp(prefs.windowCornerRadiusDp()).toFloat() }
         rootView.alpha = prefs.windowOpacity().coerceIn(0.4f, 1f)
     }
 
@@ -709,7 +733,6 @@ class RootlessFreeformWindow(
         LEFT_SIDE(-1),
         RIGHT_SIDE(1),
         LEFT_DOT(-1),
-        RIGHT_DOT(1),
     }
 
     private fun scaleModeFor(handle: ScaleHandle): ScaleMode =
@@ -799,6 +822,81 @@ class RootlessFreeformWindow(
             contentWidth = newWidth
             contentHeight = newHeight
             scaleChanged = true
+        }
+    }
+
+    /**
+     * Bottom-bar right handle: content scale (VirtualDisplay density), not window size.
+     *
+     * Swipe up = zoom the app content in (larger density, more pixels per inch, same buffer),
+     * swipe down = zoom out. Only `VirtualDisplay.resize(w, h, newDpi)` with the unchanged
+     * content width/height is called, so the overlay window's pixel size and the touch mapping
+     * stay exactly as they are. The new density is saved with the window memory on release.
+     */
+    private fun handleContentScaleTouch(event: MotionEvent): Boolean {
+        if (closed || collapsed) return false
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                contentScaleDragging = true
+                contentScaleStartRawY = event.rawY
+                contentScaleStartDpi = densityDpi
+                contentScaleChanged = false
+                lastContentScaleApplyUptime = 0L
+                return true
+            }
+
+            MotionEvent.ACTION_MOVE -> {
+                if (!contentScaleDragging) return true
+                val dy = event.rawY - contentScaleStartRawY
+                // Negative dy (swipe up) increases the density. 4 dpi per dp of travel gives the
+                // full 160..640 range in roughly 120dp of dragging.
+                val deltaDpi = (-dy / density * DPI_PER_DP).roundToInt()
+                val target = (contentScaleStartDpi + deltaDpi)
+                    .coerceIn(LuoPreferences.MIN_DPI, LuoPreferences.MAX_DPI)
+                if (target != densityDpi) {
+                    densityDpi = target
+                    contentScaleChanged = true
+                    val now = SystemClock.uptimeMillis()
+                    // Live VirtualDisplay.resize capped to ~30fps: each resize re-lays out the app.
+                    // ACTION_UP always applies the exact final density.
+                    if (now - lastContentScaleApplyUptime >= SCALE_COMMIT_INTERVAL_MS) {
+                        lastContentScaleApplyUptime = now
+                        applyContentScale()
+                    }
+                }
+                return true
+            }
+
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (contentScaleDragging) {
+                    contentScaleDragging = false
+                    if (contentScaleChanged) applyContentScale()
+                    contentScaleChanged = false
+                    saveMemory()
+                    if (event.actionMasked == MotionEvent.ACTION_UP) {
+                        val message = "内容缩放 $densityDpi dpi"
+                        RootlessEngine.appendLog("${spec.label}：$message")
+                        toast(message)
+                    }
+                }
+                return true
+            }
+        }
+        return false
+    }
+
+    /** Applies the current density to the running display without touching the window geometry. */
+    private fun applyContentScale() {
+        val display = virtualDisplay
+        // Display not created yet: createVirtualDisplayAndLaunch() will pick up densityDpi.
+        if (display == null) return
+        val applied = runCatching {
+            display.resize(contentWidth, contentHeight, densityDpi)
+        }.isSuccess
+        if (applied) {
+            lastDisplayWidth = contentWidth
+            lastDisplayHeight = contentHeight
+            lastDisplayDensity = densityDpi
         }
     }
 
@@ -1048,6 +1146,7 @@ class RootlessFreeformWindow(
             boundTexture = null
             lastDisplayWidth = 0
             lastDisplayHeight = 0
+            lastDisplayDensity = 0
             releaseDisplaySurface()
         }
         createVirtualDisplayAndLaunch(texture)
@@ -1075,13 +1174,19 @@ class RootlessFreeformWindow(
     }
 
     private fun resizeDisplayIfNeeded(display: VirtualDisplay): Boolean {
-        if (lastDisplayWidth == contentWidth && lastDisplayHeight == contentHeight) return true
+        if (lastDisplayWidth == contentWidth &&
+            lastDisplayHeight == contentHeight &&
+            lastDisplayDensity == densityDpi
+        ) {
+            return true
+        }
         val resized = runCatching {
-            display.resize(contentWidth, contentHeight, spec.densityDpi)
+            display.resize(contentWidth, contentHeight, densityDpi)
         }.isSuccess
         if (resized) {
             lastDisplayWidth = contentWidth
             lastDisplayHeight = contentHeight
+            lastDisplayDensity = densityDpi
         }
         return resized
     }
@@ -1101,7 +1206,7 @@ class RootlessFreeformWindow(
                 "LuoFreeform-${spec.packageName}",
                 contentWidth,
                 contentHeight,
-                spec.densityDpi,
+                densityDpi,
                 surface,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION,
             )
@@ -1118,8 +1223,9 @@ class RootlessFreeformWindow(
         boundTexture = texture
         lastDisplayWidth = contentWidth
         lastDisplayHeight = contentHeight
+        lastDisplayDensity = densityDpi
         RootlessEngine.appendLog(
-            "虚拟显示已创建：${contentWidth}×${contentHeight} @${spec.densityDpi}dpi，displayId=$displayId",
+            "虚拟显示已创建：${contentWidth}×${contentHeight} @${densityDpi}dpi，displayId=$displayId",
         )
         launchApp()
     }
@@ -1184,9 +1290,11 @@ class RootlessFreeformWindow(
     private fun dp(value: Int): Int = (value * density).roundToInt()
 
     private companion object {
-        // close 36 + left dot 28 + right dot 28 + back 36 + 2*2 padding = 132dp of fixed chrome.
-        const val MIN_CONTENT_WIDTH_DP = 132
+        // close 36 + left dot 28 + zoom handle 40 + back 36 + 2*2 padding = 144dp fixed chrome.
+        const val MIN_CONTENT_WIDTH_DP = 144
         const val MIN_CONTENT_HEIGHT_DP = 120
+        /** Content-scale gesture sensitivity: density delta (dpi) per dp of vertical travel. */
+        const val DPI_PER_DP = 4f
         const val CASCADE_OFFSET_DP = 24
         const val CASCADE_MIN_Y_DP = 16
         const val SCALE_COMMIT_INTERVAL_MS = 33L

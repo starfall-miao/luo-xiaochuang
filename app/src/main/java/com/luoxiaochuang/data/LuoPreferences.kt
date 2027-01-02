@@ -28,10 +28,17 @@ class LuoPreferences(context: Context) {
     private val maxHeightPx: Int = max(MIN_SIDE + MIN_GAP, screenLongPx - 32)
 
     private val defaultWindow: WindowConfig = run {
-        val width = (screenShortPx * 0.8f).roundToInt().coerceIn(MIN_SIDE, maxWidthPx)
-        val height = max((screenLongPx * 0.5f).roundToInt(), width + MIN_GAP)
+        // A compact 3:4 window that renders a ~360dp-wide layout: width is 75% of the short
+        // screen side (capped at 420dp for tablets), height follows 4:3, and the default density
+        // is chosen so the target app gets a phone-like 360dp content width instead of being
+        // squeezed by the device's native density.
+        val density = metrics.density.coerceAtLeast(1f)
+        val preferredWidthPx = min(screenShortPx * 0.75f, 420f * density).roundToInt()
+        val width = preferredWidthPx.coerceIn(MIN_SIDE, maxWidthPx)
+        val height = max((width * 4f / 3f).roundToInt(), width + MIN_GAP)
             .coerceAtMost(maxHeightPx)
-        WindowConfig(width, height, screenDensityDpi.coerceIn(MIN_DPI, MAX_DPI))
+        val dpi = (width * 160f / 360f).roundToInt().coerceIn(MIN_DPI, MAX_DPI)
+        WindowConfig(width, height, dpi)
     }
 
     // ---------------------------------------------------------------------
@@ -183,6 +190,22 @@ class LuoPreferences(context: Context) {
     }
 
     // ---------------------------------------------------------------------
+    // Background keep-alive / boot auto-start
+    // ---------------------------------------------------------------------
+
+    fun bootAutoStart(): Boolean = sp.getBoolean(KEY_BOOT_AUTO_START, true)
+
+    fun saveBootAutoStart(enabled: Boolean) {
+        sp.edit().putBoolean(KEY_BOOT_AUTO_START, enabled).apply()
+    }
+
+    fun keepAlive(): Boolean = sp.getBoolean(KEY_KEEP_ALIVE, true)
+
+    fun saveKeepAlive(enabled: Boolean) {
+        sp.edit().putBoolean(KEY_KEEP_ALIVE, enabled).apply()
+    }
+
+    // ---------------------------------------------------------------------
     // Per-app window geometry memory
     // ---------------------------------------------------------------------
 
@@ -195,6 +218,7 @@ class LuoPreferences(context: Context) {
                 y = json.getInt("y"),
                 widthPx = json.getInt("w"),
                 heightPx = json.getInt("h"),
+                densityDpi = json.optInt("d", 0),
             )
         }.getOrNull()
     }
@@ -205,6 +229,7 @@ class LuoPreferences(context: Context) {
             .put("y", memory.y)
             .put("w", memory.widthPx)
             .put("h", memory.heightPx)
+            .put("d", memory.densityDpi)
         memorySp.edit().putString(MEMORY_PREFIX + key, json.toString()).apply()
     }
 
@@ -235,7 +260,7 @@ class LuoPreferences(context: Context) {
         sp.edit().putInt(KEY_SIDEBAR_LENGTH, value.coerceIn(24, 480)).apply()
     }
 
-    fun sidebarWidthDp(): Int = sp.getInt(KEY_SIDEBAR_WIDTH, 8).coerceIn(2, 48)
+    fun sidebarWidthDp(): Int = sp.getInt(KEY_SIDEBAR_WIDTH, 10).coerceIn(2, 48)
 
     fun saveSidebarWidthDp(value: Int) {
         sp.edit().putInt(KEY_SIDEBAR_WIDTH, value.coerceIn(2, 48)).apply()
@@ -266,7 +291,7 @@ class LuoPreferences(context: Context) {
     }
 
     /** Transparency 0..10 (larger = more transparent). */
-    fun sidebarTransparency(): Int = sp.getInt(KEY_SIDEBAR_ALPHA, 5).coerceIn(0, 10)
+    fun sidebarTransparency(): Int = sp.getInt(KEY_SIDEBAR_ALPHA, 3).coerceIn(0, 10)
 
     fun saveSidebarTransparency(value: Int) {
         sp.edit().putInt(KEY_SIDEBAR_ALPHA, value.coerceIn(0, 10)).apply()
@@ -342,6 +367,8 @@ class LuoPreferences(context: Context) {
         const val KEY_SIDEBAR_ALPHA = "floating_alpha"
         const val KEY_NOTIFY_TAKEOVER = "notify_freeform"
         const val KEY_NOTIFY_APPS = "notify_freeform_apps"
+        const val KEY_BOOT_AUTO_START = "boot_auto_start"
+        const val KEY_KEEP_ALIVE = "keep_alive"
 
         const val MEMORY_PREFS = "luo_window_memory"
         private const val MEMORY_PREFIX = "win:"

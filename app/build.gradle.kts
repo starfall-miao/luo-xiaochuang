@@ -1,3 +1,6 @@
+import java.io.File
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.kotlinAndroid)
@@ -6,8 +9,53 @@ plugins {
     alias(libs.plugins.hiddenApiRefine)
 }
 
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
+}
+
+fun releaseSigningValue(envName: String, propertyName: String): String? =
+    System.getenv(envName)?.takeIf { it.isNotBlank() }
+        ?: keystoreProperties.getProperty(propertyName)?.takeIf { it.isNotBlank() }
+
+val releaseStoreFileValue = releaseSigningValue("LUO_RELEASE_STORE_FILE", "storeFile")
+val releaseStorePasswordValue = releaseSigningValue("LUO_RELEASE_STORE_PASSWORD", "storePassword")
+val releaseKeyAliasValue = releaseSigningValue("LUO_RELEASE_KEY_ALIAS", "keyAlias")
+val releaseKeyPasswordValue = releaseSigningValue("LUO_RELEASE_KEY_PASSWORD", "keyPassword")
+val hasReleaseSigning = listOf(
+    releaseStoreFileValue,
+    releaseStorePasswordValue,
+    releaseKeyAliasValue,
+    releaseKeyPasswordValue,
+).all { !it.isNullOrBlank() }
+val abiSplitRequested = providers.gradleProperty("abiSplit").orNull?.toBoolean() ?: false
+
 android {
     namespace = "com.luoxiaochuang"
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                val rawStorePath = releaseStoreFileValue!!
+                storeFile = if (File(rawStorePath).isAbsolute) File(rawStorePath) else rootProject.file(rawStorePath)
+                storePassword = releaseStorePasswordValue
+                keyAlias = releaseKeyAliasValue
+                keyPassword = releaseKeyPasswordValue
+            }
+        }
+    }
+
+    if (abiSplitRequested) {
+        splits {
+            abi {
+                isEnable = true
+                reset()
+                include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+                isUniversalApk = true
+            }
+        }
+    }
 
     defaultConfig {
         applicationId = "com.luoxiaochuang"
@@ -18,6 +66,9 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

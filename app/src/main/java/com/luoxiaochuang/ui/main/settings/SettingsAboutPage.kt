@@ -5,16 +5,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -41,46 +38,44 @@ import com.luoxiaochuang.ui.components.IconBadge
 import com.luoxiaochuang.ui.components.LuoCard
 import com.luoxiaochuang.ui.components.REPOSITORY_URL
 import com.luoxiaochuang.ui.components.SHIZUKU_URL
-import com.luoxiaochuang.ui.components.SectionHeader
 import com.luoxiaochuang.ui.components.openExternalUrl
 import com.luoxiaochuang.ui.theme.LuoCoral
 import com.luoxiaochuang.ui.theme.LuoIris
 
 @Composable
 fun AboutPage(onBack: () -> Unit) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 0.dp, bottom = 124.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        item {
-            SettingsSubHeader(
-                title = "关于",
-                onBack = onBack,
-                subtitle = "版本与免root 说明",
-            )
-        }
-
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHeader(title = "应用信息")
-                AboutCard()
+    SettingsAdaptivePage { layout ->
+        SettingsContentColumn(layout = layout) {
+            item {
+                SettingsSubHeader(
+                    title = "关于",
+                    onBack = onBack,
+                    subtitle = "版本与免root 说明",
+                    compact = layout.wide,
+                )
             }
-        }
 
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHeader(title = "免root 说明")
-                RootlessNotesCard()
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(layout.groupSpacing)) {
+                    SettingsSectionHeader(title = "应用信息", layout = layout)
+                    AboutCard(layout = layout)
+                }
+            }
+
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(layout.groupSpacing)) {
+                    SettingsSectionHeader(title = "免root 说明", layout = layout)
+                    RootlessNotesCard(layout = layout)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun RootlessNotesCard() {
+private fun RootlessNotesCard(layout: SettingsLayout) {
     val context = LocalContext.current
-    LuoCard {
+    LuoCard(padding = layout.cardPaddingValues()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBadge(
                 icon = Icons.Rounded.Info,
@@ -118,9 +113,9 @@ private fun RootlessNotesCard() {
 }
 
 @Composable
-private fun AboutCard() {
+private fun AboutCard(layout: SettingsLayout) {
     val context = LocalContext.current
-    LuoCard {
+    LuoCard(padding = layout.cardPaddingValues()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             BrandMark(size = 48.dp)
             Spacer(Modifier.width(12.dp))

@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   release:
-    name: Build and publish release artifacts
+    name: Build and publish signed release APKs
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -38,19 +38,102 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build debug APK
+      - name: Validate release signing secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
+          set -e
+          missing=0
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing repository secret: $name"
+              missing=1
+            fi
+          done
+          if [ "$missing" = 1 ]; then
+            cat <<'EOF'
+          Configure these repository secrets before releasing:
+            RELEASE_KEYSTORE_BASE64  - base64 of the release keystore (.jks)
+            RELEASE_KEYSTORE_PASSWORD
+            RELEASE_KEY_ALIAS
+            RELEASE_KEY_PASSWORD
+          See README.md "Release 签名" for details.
+          EOF
+            exit 1
+          fi
+
+      - name: Decode release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          set -e
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          chmod 600 "$RUNNER_TEMP/release.jks"
+
+      - name: Build signed release APKs (ABI splits)
+        env:
+          LUO_RELEASE_STORE_FILE: ${{ runner.temp }}/release.jks
+          LUO_RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          LUO_RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          LUO_RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          set -e
           chmod +x gradlew
-          ./gradlew :app:assembleDebug --no-daemon --stacktrace
+          ./gradlew :app:assembleRelease -PabiSplit=true --no-daemon --stacktrace
 
       - name: Prepare release files
         run: |
           set -e
           VERSION="${GITHUB_REF_NAME}"
+          APK_DIR="app/build/outputs/apk/release"
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk "dist/luo-xiaochuang-${VERSION}-debug.apk"
-          (cd dist && sha256sum * > SHA256SUMS.txt)
+          ls -lh "$APK_DIR"
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::apksigner not found"
+            exit 1
+          fi
+          count=0
+          cert_sha256=""
+          shopt -s nullglob
+          for apk in "$APK_DIR"/*.apk; do
+            base=$(basename "$apk")
+            case "$base" in
+              app-arm64-v8a-release.apk) abi="arm64-v8a" ;;
+              app-armeabi-v7a-release.apk) abi="armeabi-v7a" ;;
+              app-x86-release.apk) abi="x86" ;;
+              app-x86_64-release.apk) abi="x86_64" ;;
+              app-universal-release.apk) abi="universal" ;;
+              app-release.apk) abi="universal" ;;
+              *) abi=$(printf '%s' "$base" | sed -E 's/^app-(.*)-release\.apk$/\1/') ;;
+            esac
+            out="dist/luo-xiaochuang-${VERSION}-${abi}-release.apk"
+            cp "$apk" "$out"
+            "$APKSIGNER" verify --verbose "$out" >/dev/null
+            if [ -z "$cert_sha256" ]; then
+              cert_sha256=$("$APKSIGNER" verify --print-certs "$out" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n 1)
+            fi
+            echo "verified: $out"
+            count=$((count + 1))
+          done
+          if [ "$count" -eq 0 ]; then
+            echo "::error::No release APKs were produced"
+            exit 1
+          fi
+          printf '%s\n' "$cert_sha256" > dist/CERT_SHA256.txt
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+          echo "signed certificate SHA-256: $cert_sha256"
           ls -lh dist
+
+      - name: Upload release APKs as workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: luo-xiaochuang-release-apks
+          path: dist/*
+          if-no-files-found: error
 
       - name: Publish GitHub release
         env:
@@ -58,15 +141,23 @@ jobs:
         run: |
           set -e
           VERSION="${GITHUB_REF_NAME}"
+          CERT_SHA256=$(cat dist/CERT_SHA256.txt)
+          APK_LIST=$(cd dist && ls -1 *.apk | sed 's/^/- `/' | sed 's/$/`/')
           cat > /tmp/release-notes.md <<EOF
           ## 落·小窗 ${VERSION}
 
-          - \`luo-xiaochuang-${VERSION}-debug.apk\`：免root 版 APK（debug 签名，可直接安装体验），使用 Shizuku 启动虚拟显示小窗。
-          - \`SHA256SUMS.txt\`：产物校验值。
+          已签名的 release APK，按 ABI 拆分（另附 universal 通用包，供不确定 ABI 时使用）：
+
+          ${APK_LIST}
+
+          - 安装：\`adb install -r luo-xiaochuang-${VERSION}-arm64-v8a-release.apk\`（按设备 ABI 选择对应 APK）。
+          - \`SHA256SUMS.txt\`：全部 APK 的 SHA-256 校验值。
+          - \`CERT_SHA256.txt\`：签名证书 SHA-256 指纹。
+          - 签名证书 SHA-256：\`${CERT_SHA256}\`
 
           安装步骤与兼容范围见 [README](https://github.com/starfall-miao/luo-xiaochuang#安装)。
 
-          > 本版本为早期版本，APK 使用 debug 签名；Shizuku 控制链路仍需在已启动 Shizuku 的真机上验证。
+          > 免root 模式依赖 Shizuku；部分新增窗口交互仍需在已启动 Shizuku 的真机验证。
           EOF
           if gh release view "$VERSION" >/dev/null 2>&1; then
             gh release upload "$VERSION" dist/* --clobber

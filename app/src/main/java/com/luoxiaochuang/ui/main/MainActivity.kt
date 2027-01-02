@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Description
@@ -39,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -197,6 +199,7 @@ private fun LuoScreen(viewModel: MainViewModel, onOpenPanel: () -> Unit) {
                 ),
         )
 
+        val wideScreen = LocalConfiguration.current.screenWidthDp >= 600
         val barModifier = Modifier
             .align(Alignment.BottomCenter)
             .navigationBarsPadding()
@@ -205,6 +208,13 @@ private fun LuoScreen(viewModel: MainViewModel, onOpenPanel: () -> Unit) {
                     Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
                 } else {
                     Modifier
+                },
+            )
+            .then(
+                if (wideScreen) {
+                    Modifier.widthIn(max = 520.dp).fillMaxWidth()
+                } else {
+                    Modifier.fillMaxWidth()
                 },
             )
         LuoBottomBar(

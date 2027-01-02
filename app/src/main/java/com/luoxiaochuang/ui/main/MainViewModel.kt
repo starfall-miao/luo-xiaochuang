@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -33,6 +34,7 @@ import com.luoxiaochuang.rootless.RootlessEngine
 import com.luoxiaochuang.rootless.RootlessOpenResult
 import com.luoxiaochuang.rootless.RootlessState
 import com.luoxiaochuang.rootless.RootlessWindowManager
+import com.luoxiaochuang.service.KeepAliveService
 import com.luoxiaochuang.service.SidebarService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
@@ -141,6 +143,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var runningWindows by mutableStateOf<List<WindowSummary>>(emptyList())
         private set
 
+    // Background survival
+    var bootAutoStart by mutableStateOf(preferences.bootAutoStart())
+        private set
+    var keepAlive by mutableStateOf(preferences.keepAlive())
+        private set
+    var batteryOptimizationIgnored by mutableStateOf(false)
+        private set
+
     private val _permissionRequests = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val permissionRequests: SharedFlow<String> = _permissionRequests.asSharedFlow()
     private var notificationPermissionAsked = false
@@ -183,6 +193,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshEngine(silent = true)
         refreshNotificationAccess()
         syncSidebarService()
+        refreshBatteryOptimizationStatus()
+        syncKeepAliveService()
     }
 
     fun selectTab(index: Int) {
@@ -225,6 +237,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshEngine(silent = true)
         refreshNotificationAccess()
         syncSidebarService()
+        refreshBatteryOptimizationStatus()
+        syncKeepAliveService()
     }
 
     fun requestOverlayPermission() {
@@ -529,6 +543,44 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // ---------------------------------------------------------------------
+    // Boot auto-start / background keep-alive
+    // ---------------------------------------------------------------------
+
+    fun updateBootAutoStart(enabled: Boolean) {
+        bootAutoStart = enabled
+        preferences.saveBootAutoStart(enabled)
+    }
+
+    fun updateKeepAlive(enabled: Boolean) {
+        keepAlive = enabled
+        preferences.saveKeepAlive(enabled)
+        if (enabled) requestNotificationPermissionIfNeeded()
+        syncKeepAliveService()
+    }
+
+    fun syncKeepAliveService() {
+        runCatching { KeepAliveService.sync(getApplication<Application>()) }
+    }
+
+    fun refreshBatteryOptimizationStatus() {
+        batteryOptimizationIgnored = runCatching {
+            val app = getApplication<Application>()
+            val powerManager = app.getSystemService(PowerManager::class.java)
+            powerManager.isIgnoringBatteryOptimizations(app.packageName)
+        }.getOrDefault(false)
+    }
+
+    fun requestIgnoreBatteryOptimization() {
+        val app = getApplication<Application>()
+        val intent = Intent(
+            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+            Uri.parse("package:${app.packageName}"),
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { app.startActivity(intent) }
+            .onFailure { postMessage("无法打开电池优化设置，请到系统设置中手动允许后台运行") }
+    }
+
+    // ---------------------------------------------------------------------
     // Notification takeover
     // ---------------------------------------------------------------------
 
@@ -618,6 +670,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         loadPreferencesFromStore()
         refreshNotificationAccess()
         syncSidebarService()
+        refreshBatteryOptimizationStatus()
+        syncKeepAliveService()
         postMessage("已恢复默认设置（快捷应用列表保留）")
     }
 
@@ -650,5 +704,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         sidebarTransparency = preferences.sidebarTransparency()
         notifyTakeover = preferences.notifyTakeoverEnabled()
         notifyPackages = preferences.notifyPackages()
+        bootAutoStart = preferences.bootAutoStart()
+        keepAlive = preferences.keepAlive()
     }
 }

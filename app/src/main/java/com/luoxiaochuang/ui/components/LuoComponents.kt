@@ -61,12 +61,13 @@ import com.luoxiaochuang.ui.theme.LuoSuccess
 fun LuoCard(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.surfaceContainerLow,
-    padding: PaddingValues = PaddingValues(18.dp),
+    padding: PaddingValues = luoCardPadding(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val tablet = isLuoTabletWindow()
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(26.dp),
+        shape = RoundedCornerShape(if (tablet) 22.dp else 26.dp),
         color = color,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
     ) {
@@ -103,20 +104,28 @@ fun ScreenHeader(
     modifier: Modifier = Modifier,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
+    val tablet = isLuoTabletWindow()
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 12.dp, bottom = 2.dp),
+            .padding(
+                top = if (tablet) 6.dp else 12.dp,
+                bottom = if (tablet) 0.dp else 2.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineLarge,
+                style = if (tablet) {
+                    MaterialTheme.typography.headlineMedium
+                } else {
+                    MaterialTheme.typography.headlineLarge
+                },
                 color = MaterialTheme.colorScheme.onBackground,
                 fontWeight = FontWeight.Bold,
             )
-            Spacer(Modifier.size(3.dp))
+            Spacer(Modifier.size(if (tablet) 1.dp else 3.dp))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
@@ -134,23 +143,38 @@ fun SectionHeader(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
+    val tablet = isLuoTabletWindow()
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 4.dp),
+            .padding(top = if (tablet) 2.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleLarge,
+            style = if (tablet) {
+                MaterialTheme.typography.titleMedium
+            } else {
+                MaterialTheme.typography.titleLarge
+            },
             modifier = Modifier.weight(1f),
         )
         if (actionLabel != null && onAction != null) {
             TextButton(
                 onClick = onAction,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                contentPadding = PaddingValues(
+                    horizontal = if (tablet) 8.dp else 10.dp,
+                    vertical = if (tablet) 2.dp else 4.dp,
+                ),
             ) {
-                Text(actionLabel, style = MaterialTheme.typography.labelLarge)
+                Text(
+                    text = actionLabel,
+                    style = if (tablet) {
+                        MaterialTheme.typography.labelMedium
+                    } else {
+                        MaterialTheme.typography.labelLarge
+                    },
+                )
             }
         }
     }
@@ -159,6 +183,7 @@ fun SectionHeader(
 @Composable
 fun StatusPill(text: String, active: Boolean, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
+    val tablet = isLuoTabletWindow()
     val dark = scheme.background.luminance() < 0.5f
     val container = if (active) {
         LuoSuccess.copy(alpha = if (dark) 0.20f else 0.16f)
@@ -173,16 +198,19 @@ fun StatusPill(text: String, active: Boolean, modifier: Modifier = Modifier) {
     val dot = if (active) LuoSuccess else scheme.outline
     Surface(modifier = modifier, shape = CircleShape, color = container) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            modifier = Modifier.padding(
+                horizontal = if (tablet) 9.dp else 10.dp,
+                vertical = if (tablet) 4.dp else 5.dp,
+            ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
-                    .size(6.dp)
+                    .size(if (tablet) 5.dp else 6.dp)
                     .clip(CircleShape)
                     .background(dot),
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(if (tablet) 5.dp else 6.dp))
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelSmall,
@@ -272,23 +300,33 @@ fun MetricCard(
     modifier: Modifier = Modifier,
     caption: String? = null,
 ) {
+    val tablet = isLuoTabletWindow()
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(if (tablet) 20.dp else 24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Column(
+            modifier = Modifier.padding(
+                horizontal = if (tablet) 13.dp else 16.dp,
+                vertical = if (tablet) 11.dp else 14.dp,
+            ),
+        ) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
             )
-            Spacer(Modifier.size(6.dp))
+            Spacer(Modifier.size(if (tablet) 4.dp else 6.dp))
             Text(
                 text = value,
-                style = MaterialTheme.typography.headlineSmall,
+                style = if (tablet) {
+                    MaterialTheme.typography.titleLarge
+                } else {
+                    MaterialTheme.typography.headlineSmall
+                },
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
@@ -316,24 +354,29 @@ fun SwitchRow(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tablet = isLuoTabletWindow()
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
-            .padding(vertical = 8.dp),
+            .padding(vertical = if (tablet) 6.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
+                style = if (tablet) {
+                    MaterialTheme.typography.titleSmall
+                } else {
+                    MaterialTheme.typography.titleMedium
+                },
                 color = if (enabled) {
                     MaterialTheme.colorScheme.onSurface
                 } else {
                     MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
                 },
             )
-            Spacer(Modifier.size(3.dp))
+            Spacer(Modifier.size(if (tablet) 2.dp else 3.dp))
             Text(
                 text = description,
                 style = MaterialTheme.typography.bodySmall,
@@ -399,29 +442,34 @@ fun SegmentedControl(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val tablet = isLuoTabletWindow()
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(if (tablet) 16.dp else 18.dp),
         color = scheme.surfaceContainerHigh,
     ) {
         Row(
-            modifier = Modifier.padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            modifier = Modifier.padding(if (tablet) 3.dp else 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (tablet) 2.dp else 3.dp),
         ) {
             options.forEachIndexed { index, option ->
                 val selected = index == selectedIndex
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(if (tablet) 12.dp else 14.dp))
                         .background(if (selected) scheme.primary else Color.Transparent)
                         .clickable { onSelected(index) }
-                        .padding(vertical = 10.dp, horizontal = 4.dp),
+                        .padding(vertical = if (tablet) 8.dp else 10.dp, horizontal = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = option,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = if (tablet) {
+                            MaterialTheme.typography.labelMedium
+                        } else {
+                            MaterialTheme.typography.labelLarge
+                        },
                         color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -439,23 +487,27 @@ fun TogglePill(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val tablet = isLuoTabletWindow()
     val container = if (selected) scheme.primaryContainer else scheme.primary
     val content = if (selected) scheme.onPrimaryContainer else scheme.onPrimary
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(if (tablet) 11.dp else 12.dp))
             .background(container)
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            .padding(
+                horizontal = if (tablet) 8.dp else 10.dp,
+                vertical = if (tablet) 5.dp else 7.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = if (selected) Icons.Rounded.Check else Icons.Rounded.Add,
             contentDescription = null,
             tint = content,
-            modifier = Modifier.size(14.dp),
+            modifier = Modifier.size(if (tablet) 13.dp else 14.dp),
         )
-        Spacer(Modifier.width(4.dp))
+        Spacer(Modifier.width(if (tablet) 3.dp else 4.dp))
         Text(
             text = if (selected) "已加入" else "加入",
             style = MaterialTheme.typography.labelSmall,
@@ -480,10 +532,14 @@ fun LuoBottomBar(
     floating: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val tablet = isLuoTabletWindow()
     val shape = if (floating) {
-        RoundedCornerShape(30.dp)
+        RoundedCornerShape(if (tablet) 26.dp else 30.dp)
     } else {
-        RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        RoundedCornerShape(
+            topStart = if (tablet) 20.dp else 24.dp,
+            topEnd = if (tablet) 20.dp else 24.dp,
+        )
     }
     Surface(
         modifier = modifier,
@@ -498,7 +554,7 @@ fun LuoBottomBar(
                 .fillMaxWidth()
                 .padding(
                     horizontal = if (floating) 8.dp else 14.dp,
-                    vertical = 8.dp,
+                    vertical = if (tablet) 6.dp else 8.dp,
                 ),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -508,19 +564,19 @@ fun LuoBottomBar(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(22.dp))
+                        .clip(RoundedCornerShape(if (tablet) 18.dp else 22.dp))
                         .background(if (selected) scheme.primaryContainer else Color.Transparent)
                         .clickable { onSelected(index) }
-                        .padding(vertical = 8.dp),
+                        .padding(vertical = if (tablet) 6.dp else 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = label,
                         tint = tint,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(if (tablet) 20.dp else 22.dp),
                     )
-                    Spacer(Modifier.size(3.dp))
+                    Spacer(Modifier.size(if (tablet) 2.dp else 3.dp))
                     Text(
                         text = label,
                         style = MaterialTheme.typography.labelSmall,

@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,7 +20,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -62,6 +65,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luoxiaochuang.data.MiniApp
@@ -74,6 +78,7 @@ import com.luoxiaochuang.ui.components.DashboardCard
 import com.luoxiaochuang.ui.components.GUIDE_URL
 import com.luoxiaochuang.ui.components.IconBadge
 import com.luoxiaochuang.ui.components.InfoTile
+import com.luoxiaochuang.ui.components.LuoBreakpoints
 import com.luoxiaochuang.ui.components.LuoCircleButton
 import com.luoxiaochuang.ui.components.LuoSwitch
 import com.luoxiaochuang.ui.components.PillButton
@@ -89,53 +94,139 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * FlClash-style dashboard: big page title, a status hero card with a cookie
- * backdrop and circular primary action, quick toggles, statistic tiles, window
- * placement, live windows, quick apps and small entry cards.
+ * FlClash-style dashboard.
+ *
+ * Phones (< 600dp) keep the original single-column layout. On tablets the
+ * content is centred, limited in width and tightened up; from 840dp the cards
+ * flow into a two-column grid (status hero and setup guide stay full-width).
  */
 @Composable
 fun HomeScreen(viewModel: MainViewModel, onOpenPanel: () -> Unit) {
     val copy = engineCopy(viewModel.rootlessState, viewModel.overlayGranted)
-    LazyColumn(
+    BoxWithConstraints(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 120.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentAlignment = Alignment.TopCenter,
     ) {
-        item {
-            ScreenHeader(
-                title = "仪表盘",
-                subtitle = "落·小窗 · 轻落一方，自在多窗",
-                trailing = {
-                    LuoCircleButton(
-                        icon = Icons.Rounded.Refresh,
-                        contentDescription = "刷新引擎状态",
-                        onClick = { viewModel.refreshEngine() },
+        val expanded = maxWidth >= LuoBreakpoints.EXPANDED_MIN_WIDTH_DP.dp
+        val tablet = maxWidth >= LuoBreakpoints.MEDIUM_MIN_WIDTH_DP.dp
+        val contentModifier = when {
+            expanded -> Modifier
+                .widthIn(max = LuoBreakpoints.HOME_MAX_WIDTH_DP.dp)
+                .fillMaxSize()
+            tablet -> Modifier
+                .widthIn(max = LuoBreakpoints.HOME_MEDIUM_MAX_WIDTH_DP.dp)
+                .fillMaxSize()
+            else -> Modifier.fillMaxSize()
+        }
+        val horizontalPadding = if (tablet) 24.dp else 20.dp
+        val hasRunning = viewModel.runningWindows.isNotEmpty()
+
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(if (expanded) 2 else 1),
+            modifier = contentModifier,
+            contentPadding = PaddingValues(
+                start = horizontalPadding,
+                end = horizontalPadding,
+                top = 8.dp,
+                bottom = 120.dp,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (tablet) 12.dp else 14.dp),
+        ) {
+            item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
+                ScreenHeader(
+                    title = "仪表盘",
+                    subtitle = "落·小窗 · 轻落一方，自在多窗",
+                    trailing = {
+                        LuoCircleButton(
+                            icon = Icons.Rounded.Refresh,
+                            contentDescription = "刷新引擎状态",
+                            onClick = { viewModel.refreshEngine() },
+                            size = if (tablet) 38.dp else 44.dp,
+                        )
+                    },
+                )
+            }
+
+            item(key = "hero", span = { GridItemSpan(maxLineSpan) }) {
+                StatusHeroCard(
+                    viewModel = viewModel,
+                    copy = copy,
+                    onOpenPanel = onOpenPanel,
+                    // The horizontal hero needs enough width for text, tiles and
+                    // button; below 720dp it keeps the stacked phone layout.
+                    compact = maxWidth >= LuoBreakpoints.TABLET_INLINE_MIN_WIDTH_DP.dp,
+                )
+            }
+
+            if (!copy.active) {
+                item(key = "guide", span = { GridItemSpan(maxLineSpan) }) {
+                    SetupGuideCard(viewModel = viewModel, compact = tablet, wide = expanded)
+                }
+            }
+
+            if (expanded) {
+                // Two-column card grid. Items are emitted in pairs so every row
+                // stays complete whether or not live windows are present.
+                item(key = "controls") { QuickControlsCard(viewModel = viewModel, compact = true) }
+                item(key = "placement") { PlacementCard(viewModel = viewModel, compact = true) }
+
+                item(key = "stat_running") {
+                    RunningStatTile(viewModel = viewModel, modifier = Modifier.fillMaxWidth())
+                }
+                item(key = "stat_apps") {
+                    EnabledStatTile(viewModel = viewModel, modifier = Modifier.fillMaxWidth())
+                }
+
+                item(
+                    key = "quick_apps",
+                    span = { GridItemSpan(if (hasRunning) 1 else maxLineSpan) },
+                ) {
+                    QuickAppsSection(
+                        viewModel = viewModel,
+                        compact = true,
+                        twoColumns = !hasRunning,
                     )
-                },
-            )
+                }
+                if (hasRunning) {
+                    item(key = "running") {
+                        RunningWindowsSection(viewModel = viewModel, compact = true)
+                    }
+                }
+
+                item(key = "window_params") {
+                    WindowParamsCard(
+                        viewModel = viewModel,
+                        compact = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                item(key = "engine_logs") {
+                    EngineLogsCard(
+                        viewModel = viewModel,
+                        compact = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            } else {
+                item(key = "controls") { QuickControlsCard(viewModel = viewModel, compact = tablet) }
+                item(key = "stats") { StatsRow(viewModel = viewModel) }
+                item(key = "placement") { PlacementCard(viewModel = viewModel, compact = tablet) }
+                if (hasRunning) {
+                    item(key = "running") {
+                        RunningWindowsSection(viewModel = viewModel, compact = tablet)
+                    }
+                }
+                item(key = "quick_apps") {
+                    QuickAppsSection(viewModel = viewModel, compact = tablet, twoColumns = false)
+                }
+                item(key = "mini_cards") { MiniCardsRow(viewModel = viewModel, compact = tablet) }
+            }
+
+            item(key = "tip", span = { GridItemSpan(maxLineSpan) }) {
+                TipFooter(compact = tablet)
+            }
         }
-
-        item { StatusHeroCard(viewModel = viewModel, copy = copy, onOpenPanel = onOpenPanel) }
-
-        if (!copy.active) {
-            item { SetupGuideCard(viewModel = viewModel) }
-        }
-
-        item { QuickControlsCard(viewModel) }
-
-        item { StatsRow(viewModel) }
-
-        item { PlacementCard(viewModel) }
-
-        if (viewModel.runningWindows.isNotEmpty()) {
-            item { RunningWindowsSection(viewModel) }
-        }
-
-        item { QuickAppsSection(viewModel) }
-
-        item { MiniCardsRow(viewModel) }
-
-        item { TipFooter() }
     }
 }
 
@@ -174,10 +265,15 @@ private fun DrawScope.drawCookie(center: Offset, radius: Float, fill: Color, rin
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun StatusHeroCard(viewModel: MainViewModel, copy: EngineCopy, onOpenPanel: () -> Unit) {
+private fun StatusHeroCard(
+    viewModel: MainViewModel,
+    copy: EngineCopy,
+    onOpenPanel: () -> Unit,
+    compact: Boolean,
+) {
     val scheme = MaterialTheme.colorScheme
     val active = copy.active
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(if (compact) 24.dp else 28.dp)
     val background = Brush.verticalGradient(
         colors = listOf(
             scheme.surfaceContainerLow,
@@ -192,104 +288,200 @@ private fun StatusHeroCard(viewModel: MainViewModel, copy: EngineCopy, onOpenPan
             .border(1.dp, scheme.outlineVariant.copy(alpha = 0.5f), shape),
     ) {
         Canvas(modifier = Modifier.matchParentSize()) {
-            drawCookie(
-                center = Offset(size.width * 0.86f, size.height * 0.30f),
-                radius = size.height * 0.62f,
-                fill = if (active) {
-                    scheme.primary.copy(alpha = 0.16f)
-                } else {
-                    scheme.onSurface.copy(alpha = 0.045f)
-                },
-                ring = if (active) {
-                    scheme.primary.copy(alpha = 0.26f)
-                } else {
-                    scheme.outlineVariant.copy(alpha = 0.5f)
-                },
-            )
-            drawCookie(
-                center = Offset(size.width * 0.08f, size.height * 1.04f),
-                radius = size.height * 0.40f,
-                fill = if (active) {
-                    scheme.primary.copy(alpha = 0.06f)
-                } else {
-                    scheme.onSurface.copy(alpha = 0.025f)
-                },
-                ring = Color.Transparent,
-            )
+            if (compact) {
+                drawCookie(
+                    center = Offset(size.width * 0.88f, size.height * 0.55f),
+                    radius = size.height * 0.95f,
+                    fill = if (active) {
+                        scheme.primary.copy(alpha = 0.13f)
+                    } else {
+                        scheme.onSurface.copy(alpha = 0.04f)
+                    },
+                    ring = if (active) {
+                        scheme.primary.copy(alpha = 0.22f)
+                    } else {
+                        scheme.outlineVariant.copy(alpha = 0.45f)
+                    },
+                )
+                drawCookie(
+                    center = Offset(size.width * 0.05f, size.height * 1.05f),
+                    radius = size.height * 0.48f,
+                    fill = if (active) {
+                        scheme.primary.copy(alpha = 0.05f)
+                    } else {
+                        scheme.onSurface.copy(alpha = 0.02f)
+                    },
+                    ring = Color.Transparent,
+                )
+            } else {
+                drawCookie(
+                    center = Offset(size.width * 0.86f, size.height * 0.30f),
+                    radius = size.height * 0.62f,
+                    fill = if (active) {
+                        scheme.primary.copy(alpha = 0.16f)
+                    } else {
+                        scheme.onSurface.copy(alpha = 0.045f)
+                    },
+                    ring = if (active) {
+                        scheme.primary.copy(alpha = 0.26f)
+                    } else {
+                        scheme.outlineVariant.copy(alpha = 0.5f)
+                    },
+                )
+                drawCookie(
+                    center = Offset(size.width * 0.08f, size.height * 1.04f),
+                    radius = size.height * 0.40f,
+                    fill = if (active) {
+                        scheme.primary.copy(alpha = 0.06f)
+                    } else {
+                        scheme.onSurface.copy(alpha = 0.025f)
+                    },
+                    ring = Color.Transparent,
+                )
+            }
         }
 
-        Column(modifier = Modifier.padding(20.dp)) {
-            StatusPill(text = copy.status, active = active)
-            Spacer(Modifier.height(14.dp))
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = copy.headline,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = scheme.onSurface,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = copy.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant,
-                        lineHeight = 18.sp,
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    PrimaryActionButton(
+        if (compact) {
+            // Wide layout: text on the left, the two status tiles and the round
+            // action share the same row, keeping the card short and dense.
+            Column(modifier = Modifier.padding(16.dp)) {
+                StatusPill(text = copy.status, active = active)
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = copy.headline,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = scheme.onSurface,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = copy.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                            lineHeight = 17.sp,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        InfoTile(
+                            label = "Shizuku 服务",
+                            value = shizukuStatusLabel(viewModel.rootlessState),
+                            good = viewModel.rootlessState == RootlessState.READY,
+                            modifier = Modifier.width(124.dp),
+                        )
+                        InfoTile(
+                            label = "悬浮窗权限",
+                            value = if (viewModel.overlayGranted) "已授予" else "未授予",
+                            good = viewModel.overlayGranted,
+                            modifier = Modifier.width(124.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    HeroAction(
                         action = copy.primaryAction,
                         label = copy.primaryLabel,
                         onClick = { viewModel.performEngineAction(copy.primaryAction, onOpenPanel) },
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = copy.primaryLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (copy.primaryAction != EngineAction.NONE) {
-                            scheme.primary
-                        } else {
-                            scheme.onSurfaceVariant
-                        },
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 88.dp),
+                        buttonSize = 64.dp,
+                        labelMaxWidth = 84.dp,
                     )
                 }
             }
+        } else {
+            Column(modifier = Modifier.padding(20.dp)) {
+                StatusPill(text = copy.status, active = active)
+                Spacer(Modifier.height(14.dp))
 
-            Spacer(Modifier.height(18.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = copy.headline,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = scheme.onSurface,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = copy.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                            lineHeight = 18.sp,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    HeroAction(
+                        action = copy.primaryAction,
+                        label = copy.primaryLabel,
+                        onClick = { viewModel.performEngineAction(copy.primaryAction, onOpenPanel) },
+                        buttonSize = 84.dp,
+                        labelMaxWidth = 88.dp,
+                    )
+                }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                InfoTile(
-                    label = "Shizuku 服务",
-                    value = shizukuStatusLabel(viewModel.rootlessState),
-                    good = viewModel.rootlessState == RootlessState.READY,
-                    modifier = Modifier.weight(1f),
-                )
-                InfoTile(
-                    label = "悬浮窗权限",
-                    value = if (viewModel.overlayGranted) "已授予" else "未授予",
-                    good = viewModel.overlayGranted,
-                    modifier = Modifier.weight(1f),
-                )
+                Spacer(Modifier.height(18.dp))
+
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    InfoTile(
+                        label = "Shizuku 服务",
+                        value = shizukuStatusLabel(viewModel.rootlessState),
+                        good = viewModel.rootlessState == RootlessState.READY,
+                        modifier = Modifier.weight(1f),
+                    )
+                    InfoTile(
+                        label = "悬浮窗权限",
+                        value = if (viewModel.overlayGranted) "已授予" else "未授予",
+                        good = viewModel.overlayGranted,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun PrimaryActionButton(action: EngineAction, label: String, onClick: () -> Unit) {
+private fun HeroAction(
+    action: EngineAction,
+    label: String,
+    onClick: () -> Unit,
+    buttonSize: Dp,
+    labelMaxWidth: Dp,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        PrimaryActionButton(
+            action = action,
+            label = label,
+            onClick = onClick,
+            size = buttonSize,
+        )
+        Spacer(Modifier.height(if (buttonSize < 80.dp) 5.dp else 8.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (action != EngineAction.NONE) scheme.primary else scheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = labelMaxWidth),
+        )
+    }
+}
+
+@Composable
+private fun PrimaryActionButton(
+    action: EngineAction,
+    label: String,
+    onClick: () -> Unit,
+    size: Dp = 84.dp,
+) {
     val scheme = MaterialTheme.colorScheme
     val enabled = action != EngineAction.NONE
     Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.size(84.dp),
+        modifier = Modifier.size(size),
         shape = CircleShape,
         color = if (enabled) scheme.primary else scheme.surfaceContainerHigh,
         contentColor = if (enabled) scheme.onPrimary else scheme.onSurfaceVariant,
@@ -299,11 +491,11 @@ private fun PrimaryActionButton(action: EngineAction, label: String, onClick: ()
                 Icon(
                     imageVector = actionIcon(action),
                     contentDescription = label,
-                    modifier = Modifier.size(34.dp),
+                    modifier = Modifier.size(size * 0.40f),
                 )
             } else {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(28.dp),
+                    modifier = Modifier.size(size * 0.33f),
                     color = scheme.onSurfaceVariant,
                     strokeWidth = 2.5.dp,
                 )
@@ -317,21 +509,24 @@ private fun PrimaryActionButton(action: EngineAction, label: String, onClick: ()
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun SetupGuideCard(viewModel: MainViewModel) {
+private fun SetupGuideCard(viewModel: MainViewModel, compact: Boolean, wide: Boolean) {
     val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
     val shizukuRunning = viewModel.rootlessState == RootlessState.READY ||
         viewModel.rootlessState == RootlessState.PERMISSION_REQUIRED ||
         viewModel.rootlessState == RootlessState.BINDING ||
         viewModel.rootlessState == RootlessState.BIND_FAILED
-    DashboardCard {
+    val overlayReady = viewModel.rootlessState == RootlessState.READY && viewModel.overlayGranted
+    val appsReady = viewModel.enabledApps.isNotEmpty()
+    DashboardCard(padding = if (compact) PaddingValues(16.dp) else PaddingValues(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBadge(
                 icon = Icons.Rounded.Info,
+                size = if (compact) 36.dp else 40.dp,
                 container = scheme.primaryContainer,
                 tint = scheme.onPrimaryContainer,
             )
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(if (compact) 10.dp else 12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text("三步开启免root小窗", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(2.dp))
@@ -342,57 +537,121 @@ private fun SetupGuideCard(viewModel: MainViewModel) {
                 )
             }
         }
-        Spacer(Modifier.height(12.dp))
-        SetupStep(
-            index = 1,
-            title = "安装并启动 Shizuku",
-            text = "Android 11 及以上可在 Shizuku 内用「无线调试」启动；重启设备后通常需要重新启动。",
-            done = shizukuRunning,
-        )
-        SetupStep(
-            index = 2,
-            title = "授权并允许悬浮窗",
-            text = "回到这里点「授权 Shizuku」，再允许「显示在其他应用上层」。",
-            done = viewModel.rootlessState == RootlessState.READY && viewModel.overlayGranted,
-        )
-        SetupStep(
-            index = 3,
-            title = "挑选快捷应用",
-            text = "在应用库加入常用应用，点「打开」即可用免root 小窗启动。",
-            done = viewModel.enabledApps.isNotEmpty(),
-        )
-        Spacer(Modifier.height(10.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PillButton(
-                text = "Shizuku 下载与启动说明",
-                onClick = { openExternalUrl(context, SHIZUKU_URL) },
-                icon = Icons.Rounded.OpenInNew,
-                tonal = true,
+        Spacer(Modifier.height(if (compact) 8.dp else 12.dp))
+        if (wide) {
+            // Large screens have room for the three steps side by side.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                SetupStep(
+                    index = 1,
+                    title = "安装并启动 Shizuku",
+                    text = "Android 11 及以上可在 Shizuku 内用「无线调试」启动；重启设备后通常需要重新启动。",
+                    done = shizukuRunning,
+                    compact = true,
+                    modifier = Modifier.weight(1f),
+                )
+                SetupStep(
+                    index = 2,
+                    title = "授权并允许悬浮窗",
+                    text = "回到这里点「授权 Shizuku」，再允许「显示在其他应用上层」。",
+                    done = overlayReady,
+                    compact = true,
+                    modifier = Modifier.weight(1f),
+                )
+                SetupStep(
+                    index = 3,
+                    title = "挑选快捷应用",
+                    text = "在应用库加入常用应用，点「打开」即可用免root 小窗启动。",
+                    done = appsReady,
+                    compact = true,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        } else {
+            SetupStep(
+                index = 1,
+                title = "安装并启动 Shizuku",
+                text = "Android 11 及以上可在 Shizuku 内用「无线调试」启动；重启设备后通常需要重新启动。",
+                done = shizukuRunning,
+                compact = compact,
                 modifier = Modifier.fillMaxWidth(),
             )
-            PillButton(
-                text = "安装与使用说明",
-                onClick = { openExternalUrl(context, GUIDE_URL) },
-                icon = Icons.Rounded.Description,
-                tonal = true,
+            SetupStep(
+                index = 2,
+                title = "授权并允许悬浮窗",
+                text = "回到这里点「授权 Shizuku」，再允许「显示在其他应用上层」。",
+                done = overlayReady,
+                compact = compact,
                 modifier = Modifier.fillMaxWidth(),
             )
+            SetupStep(
+                index = 3,
+                title = "挑选快捷应用",
+                text = "在应用库加入常用应用，点「打开」即可用免root 小窗启动。",
+                done = appsReady,
+                compact = compact,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        Spacer(Modifier.height(if (compact) 8.dp else 10.dp))
+        if (compact) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PillButton(
+                    text = "Shizuku 下载与启动说明",
+                    onClick = { openExternalUrl(context, SHIZUKU_URL) },
+                    icon = Icons.Rounded.OpenInNew,
+                    tonal = true,
+                )
+                PillButton(
+                    text = "安装与使用说明",
+                    onClick = { openExternalUrl(context, GUIDE_URL) },
+                    icon = Icons.Rounded.Description,
+                    tonal = true,
+                )
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PillButton(
+                    text = "Shizuku 下载与启动说明",
+                    onClick = { openExternalUrl(context, SHIZUKU_URL) },
+                    icon = Icons.Rounded.OpenInNew,
+                    tonal = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                PillButton(
+                    text = "安装与使用说明",
+                    onClick = { openExternalUrl(context, GUIDE_URL) },
+                    icon = Icons.Rounded.Description,
+                    tonal = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun SetupStep(index: Int, title: String, text: String, done: Boolean) {
+private fun SetupStep(
+    index: Int,
+    title: String,
+    text: String,
+    done: Boolean,
+    compact: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val scheme = MaterialTheme.colorScheme
+    val stepSize = if (compact) 22.dp else 24.dp
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
+            .padding(vertical = if (compact) 4.dp else 6.dp),
         verticalAlignment = Alignment.Top,
     ) {
         Box(
             modifier = Modifier
-                .size(24.dp)
+                .size(stepSize)
                 .clip(CircleShape)
                 .background(if (done) scheme.primary else scheme.surfaceContainerHigh),
             contentAlignment = Alignment.Center,
@@ -402,7 +661,7 @@ private fun SetupStep(index: Int, title: String, text: String, done: Boolean) {
                     imageVector = Icons.Rounded.Check,
                     contentDescription = "已完成",
                     tint = scheme.onPrimary,
-                    modifier = Modifier.size(14.dp),
+                    modifier = Modifier.size(stepSize * 0.58f),
                 )
             } else {
                 Text(
@@ -413,11 +672,15 @@ private fun SetupStep(index: Int, title: String, text: String, done: Boolean) {
                 )
             }
         }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(if (compact) 8.dp else 10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(2.dp))
-            Text(text, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -427,9 +690,15 @@ private fun SetupStep(index: Int, title: String, text: String, done: Boolean) {
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun QuickControlsCard(viewModel: MainViewModel) {
+private fun QuickControlsCard(viewModel: MainViewModel, compact: Boolean) {
     val scheme = MaterialTheme.colorScheme
-    DashboardCard(padding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
+    DashboardCard(
+        padding = if (compact) {
+            PaddingValues(horizontal = 12.dp, vertical = 2.dp)
+        } else {
+            PaddingValues(horizontal = 16.dp, vertical = 6.dp)
+        },
+    ) {
         QuickToggleRow(
             icon = Icons.Rounded.MenuOpen,
             title = "全局侧边栏",
@@ -440,9 +709,10 @@ private fun QuickControlsCard(viewModel: MainViewModel) {
             },
             checked = viewModel.sidebarEnabled,
             onCheckedChange = { viewModel.updateSidebarEnabled(it) },
+            compact = compact,
         )
         HorizontalDivider(
-            modifier = Modifier.padding(vertical = 2.dp),
+            modifier = Modifier.padding(vertical = if (compact) 1.dp else 2.dp),
             color = scheme.outlineVariant.copy(alpha = 0.55f),
         )
         QuickToggleRow(
@@ -455,6 +725,7 @@ private fun QuickControlsCard(viewModel: MainViewModel) {
             },
             checked = viewModel.notifyTakeover,
             onCheckedChange = { viewModel.setNotifyTakeoverEnabled(it) },
+            compact = compact,
         )
     }
 }
@@ -466,25 +737,33 @@ private fun QuickToggleRow(
     description: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    compact: Boolean,
 ) {
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onCheckedChange(!checked) }
-            .padding(vertical = 12.dp),
+            .padding(vertical = if (compact) 9.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconBadge(
             icon = icon,
-            size = 40.dp,
+            size = if (compact) 34.dp else 40.dp,
             container = if (checked) scheme.primaryContainer else scheme.surfaceContainer,
             tint = if (checked) scheme.primary else scheme.onSurfaceVariant,
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(if (compact) 10.dp else 12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = title,
+                    style = if (compact) {
+                        MaterialTheme.typography.titleSmall
+                    } else {
+                        MaterialTheme.typography.titleMedium
+                    },
+                )
                 if (checked) {
                     Spacer(Modifier.width(6.dp))
                     Text(
@@ -521,36 +800,52 @@ private fun decorativeSparkline(count: Int, salt: Int): List<Float> {
 }
 
 @Composable
+private fun RunningStatTile(viewModel: MainViewModel, modifier: Modifier = Modifier) {
+    val count = viewModel.runningWindowCount
+    val trend = remember(count) { decorativeSparkline(count, 1) }
+    StatTile(
+        label = "运行中小窗",
+        value = count.toString(),
+        unit = "个",
+        caption = if (count == 0) "暂时没有打开的小窗" else "点击下方卡片可唤起或关闭",
+        icon = Icons.Rounded.Window,
+        sparkline = trend,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun EnabledStatTile(viewModel: MainViewModel, modifier: Modifier = Modifier) {
+    val count = viewModel.enabledApps.size
+    val trend = remember(count) { decorativeSparkline(count, 3) }
+    StatTile(
+        label = "快捷应用",
+        value = count.toString(),
+        unit = "个",
+        caption = if (count == 0) "去应用库加入常用应用" else "已加入快捷小窗",
+        icon = Icons.Rounded.Apps,
+        sparkline = trend,
+        accent = MaterialTheme.colorScheme.tertiary,
+        modifier = modifier,
+    )
+}
+
+@Composable
 private fun StatsRow(viewModel: MainViewModel) {
-    val runningCount = viewModel.runningWindowCount
-    val enabledCount = viewModel.enabledApps.size
-    val runningTrend = remember(runningCount) { decorativeSparkline(runningCount, 1) }
-    val enabledTrend = remember(enabledCount) { decorativeSparkline(enabledCount, 3) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        StatTile(
-            label = "运行中小窗",
-            value = runningCount.toString(),
-            unit = "个",
-            caption = if (runningCount == 0) "暂时没有打开的小窗" else "点击下方卡片可唤起或关闭",
-            icon = Icons.Rounded.Window,
-            sparkline = runningTrend,
+        RunningStatTile(
+            viewModel = viewModel,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight(),
         )
-        StatTile(
-            label = "快捷应用",
-            value = enabledCount.toString(),
-            unit = "个",
-            caption = if (enabledCount == 0) "去应用库加入常用应用" else "已加入快捷小窗",
-            icon = Icons.Rounded.Apps,
-            sparkline = enabledTrend,
-            accent = MaterialTheme.colorScheme.tertiary,
+        EnabledStatTile(
+            viewModel = viewModel,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight(),
@@ -563,18 +858,18 @@ private fun StatsRow(viewModel: MainViewModel) {
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun PlacementCard(viewModel: MainViewModel) {
+private fun PlacementCard(viewModel: MainViewModel, compact: Boolean) {
     val scheme = MaterialTheme.colorScheme
     val placement = viewModel.windowPlacement
-    DashboardCard {
+    DashboardCard(padding = if (compact) PaddingValues(14.dp) else PaddingValues(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBadge(
                 icon = Icons.Rounded.Layers,
-                size = 34.dp,
+                size = if (compact) 30.dp else 34.dp,
                 container = scheme.surfaceContainer,
                 tint = scheme.primary,
             )
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(if (compact) 8.dp else 10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text("新窗口位置", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(2.dp))
@@ -585,13 +880,13 @@ private fun PlacementCard(viewModel: MainViewModel) {
                 )
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (compact) 10.dp else 12.dp))
         SegmentedControl(
             options = listOf("记忆窗位", "错位", "居中"),
             selectedIndex = placement.ordinal,
             onSelected = { viewModel.updateWindowPlacement(WindowPlacement.values()[it]) },
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(if (compact) 8.dp else 10.dp))
         Text(
             text = placementDescription(placement),
             style = MaterialTheme.typography.bodySmall,
@@ -611,12 +906,18 @@ private fun placementDescription(placement: WindowPlacement): String = when (pla
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun RunningWindowsSection(viewModel: MainViewModel) {
+private fun RunningWindowsSection(viewModel: MainViewModel, compact: Boolean) {
     val scheme = MaterialTheme.colorScheme
     val windows = viewModel.runningWindows
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)) {
         SectionHeader(title = "运行中的小窗 · ${windows.size}")
-        DashboardCard(padding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
+        DashboardCard(
+            padding = if (compact) {
+                PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+            } else {
+                PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+            },
+        ) {
             windows.forEachIndexed { index, window ->
                 val app = viewModel.apps.firstOrNull { candidate ->
                     candidate.key.packageName == window.packageName &&
@@ -628,6 +929,7 @@ private fun RunningWindowsSection(viewModel: MainViewModel) {
                     app = app,
                     onRestore = { RootlessWindowManager.restore(window.key) },
                     onClose = { RootlessWindowManager.close(window.key) },
+                    compact = compact,
                 )
                 if (index < windows.lastIndex) {
                     HorizontalDivider(
@@ -646,27 +948,29 @@ private fun RunningWindowRow(
     app: MiniApp?,
     onRestore: () -> Unit,
     onClose: () -> Unit,
+    compact: Boolean,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val iconSize = if (compact) 36.dp else 40.dp
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(if (compact) 14.dp else 16.dp))
             .clickable(onClick = onRestore)
-            .padding(horizontal = 8.dp, vertical = 9.dp),
+            .padding(horizontal = 8.dp, vertical = if (compact) 7.dp else 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (app != null) {
-            AppIcon(app = app, size = 40.dp)
+            AppIcon(app = app, size = iconSize)
         } else {
             IconBadge(
                 icon = Icons.Rounded.Window,
-                size = 40.dp,
+                size = iconSize,
                 container = scheme.surfaceContainer,
                 tint = scheme.primary,
             )
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(if (compact) 10.dp else 12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = window.label,
@@ -683,13 +987,13 @@ private fun RunningWindowRow(
         }
         IconButton(
             onClick = onClose,
-            modifier = Modifier.size(36.dp),
+            modifier = Modifier.size(if (compact) 32.dp else 36.dp),
         ) {
             Icon(
                 imageVector = Icons.Rounded.Close,
                 contentDescription = "关闭 ${window.label}",
                 tint = scheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(if (compact) 16.dp else 18.dp),
             )
         }
     }
@@ -700,21 +1004,33 @@ private fun RunningWindowRow(
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun QuickAppsSection(viewModel: MainViewModel) {
+private fun QuickAppsSection(
+    viewModel: MainViewModel,
+    compact: Boolean,
+    twoColumns: Boolean,
+) {
     val scheme = MaterialTheme.colorScheme
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val enabledApps = viewModel.enabledApps
+    val loading = enabledApps.isEmpty() && viewModel.appsLoading
+    Column(verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)) {
         SectionHeader(
             title = "快捷应用",
             actionLabel = "管理",
             onAction = { viewModel.selectTab(MainActivity.TAB_APPS) },
         )
-        DashboardCard(padding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)) {
+        DashboardCard(
+            padding = if (compact) {
+                PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+            } else {
+                PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+            },
+        ) {
             when {
-                viewModel.enabledApps.isEmpty() && viewModel.appsLoading -> {
+                loading -> {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 14.dp),
+                            .padding(horizontal = 8.dp, vertical = if (compact) 10.dp else 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -726,27 +1042,62 @@ private fun QuickAppsSection(viewModel: MainViewModel) {
                         )
                     }
                 }
-                viewModel.enabledApps.isEmpty() -> {
-                    EmptyQuickApps(onManage = { viewModel.selectTab(MainActivity.TAB_APPS) })
+                enabledApps.isEmpty() -> {
+                    EmptyQuickApps(
+                        onManage = { viewModel.selectTab(MainActivity.TAB_APPS) },
+                        compact = compact,
+                    )
                 }
                 else -> {
-                    val quickApps = viewModel.enabledApps.take(4)
-                    quickApps.forEachIndexed { index, app ->
-                        QuickAppRow(app = app, onOpen = { viewModel.openApp(app) })
-                        if (index < quickApps.lastIndex) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(horizontal = 8.dp),
-                                color = scheme.outlineVariant.copy(alpha = 0.55f),
+                    val quickApps = enabledApps.take(4)
+                    if (twoColumns) {
+                        // A full-width card on large screens lists quick apps in two columns.
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            quickApps.chunked(2).forEach { pair ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    pair.forEach { app ->
+                                        Box(modifier = Modifier.weight(1f)) {
+                                            QuickAppRow(
+                                                app = app,
+                                                onOpen = { viewModel.openApp(app) },
+                                                compact = compact,
+                                            )
+                                        }
+                                    }
+                                    if (pair.size == 1) {
+                                        Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        quickApps.forEachIndexed { index, app ->
+                            QuickAppRow(
+                                app = app,
+                                onOpen = { viewModel.openApp(app) },
+                                compact = compact,
                             )
+                            if (index < quickApps.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 8.dp),
+                                    color = scheme.outlineVariant.copy(alpha = 0.55f),
+                                )
+                            }
                         }
                     }
-                    val remaining = viewModel.enabledApps.size - quickApps.size
+                    val remaining = enabledApps.size - quickApps.size
                     if (remaining > 0) {
                         Text(
                             text = "还有 $remaining 个快捷应用，去应用库查看全部",
                             style = MaterialTheme.typography.labelSmall,
                             color = scheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(
+                                horizontal = 8.dp,
+                                vertical = if (compact) 6.dp else 8.dp,
+                            ),
                         )
                     }
                 }
@@ -756,18 +1107,18 @@ private fun QuickAppsSection(viewModel: MainViewModel) {
 }
 
 @Composable
-private fun QuickAppRow(app: MiniApp, onOpen: () -> Unit) {
+private fun QuickAppRow(app: MiniApp, onOpen: () -> Unit, compact: Boolean) {
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(if (compact) 16.dp else 18.dp))
             .clickable(onClick = onOpen)
-            .padding(horizontal = 8.dp, vertical = 9.dp),
+            .padding(horizontal = 8.dp, vertical = if (compact) 7.dp else 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AppIcon(app = app, size = 42.dp)
-        Spacer(Modifier.width(12.dp))
+        AppIcon(app = app, size = if (compact) 38.dp else 42.dp)
+        Spacer(Modifier.width(if (compact) 10.dp else 12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = app.label,
@@ -795,21 +1146,21 @@ private fun QuickAppRow(app: MiniApp, onOpen: () -> Unit) {
 }
 
 @Composable
-private fun EmptyQuickApps(onManage: () -> Unit) {
+private fun EmptyQuickApps(onManage: () -> Unit, compact: Boolean) {
     val scheme = MaterialTheme.colorScheme
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .padding(horizontal = 8.dp, vertical = if (compact) 6.dp else 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBadge(
                 icon = Icons.Rounded.Window,
-                size = 42.dp,
+                size = if (compact) 38.dp else 42.dp,
                 container = scheme.surfaceContainer,
                 tint = scheme.primary,
             )
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(if (compact) 10.dp else 12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text("还没有快捷应用", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(2.dp))
@@ -820,12 +1171,16 @@ private fun EmptyQuickApps(onManage: () -> Unit) {
                 )
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (compact) 10.dp else 12.dp))
         PillButton(
             text = "去应用库挑选",
             onClick = onManage,
             icon = Icons.Rounded.Add,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = if (compact) {
+                Modifier.widthIn(max = 240.dp)
+            } else {
+                Modifier.fillMaxWidth()
+            },
         )
     }
 }
@@ -835,113 +1190,148 @@ private fun EmptyQuickApps(onManage: () -> Unit) {
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun MiniCardsRow(viewModel: MainViewModel) {
+private fun WindowParamsCard(
+    viewModel: MainViewModel,
+    compact: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val scheme = MaterialTheme.colorScheme
     val config = viewModel.windowConfig
-    val logLines = remember(viewModel.logs) {
-        if (viewModel.logs.isBlank()) 0 else viewModel.logs.count { it == '\n' } + 1
-    }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    DashboardCard(
+        modifier = modifier,
+        padding = if (compact) PaddingValues(12.dp) else PaddingValues(16.dp),
+        onClick = { viewModel.selectTab(MainActivity.TAB_SETTINGS) },
     ) {
-        DashboardCard(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight(),
-            padding = PaddingValues(16.dp),
-            onClick = { viewModel.selectTab(MainActivity.TAB_SETTINGS) },
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(
-                    icon = Icons.Rounded.Straighten,
-                    size = 32.dp,
-                    container = scheme.surfaceContainer,
-                    tint = scheme.primary,
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "窗口参数",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = "${config.widthPx} × ${config.heightPx}",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(
+                icon = Icons.Rounded.Straighten,
+                size = if (compact) 28.dp else 32.dp,
+                container = scheme.surfaceContainer,
+                tint = scheme.primary,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.width(if (compact) 6.dp else 8.dp))
             Text(
-                text = "${config.densityDpi} DPI · 点击调整",
-                style = MaterialTheme.typography.labelSmall,
+                text = "窗口参数",
+                style = MaterialTheme.typography.labelMedium,
                 color = scheme.onSurfaceVariant,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
-        DashboardCard(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight(),
-            padding = PaddingValues(16.dp),
-            onClick = { viewModel.selectTab(MainActivity.TAB_LOGS) },
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(
-                    icon = Icons.Rounded.Description,
-                    size = 32.dp,
-                    container = scheme.surfaceContainer,
-                    tint = scheme.tertiary,
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "引擎日志",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = shizukuStatusLabel(viewModel.rootlessState),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = "$logLines 行输出 · 点击查看",
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Spacer(Modifier.height(if (compact) 8.dp else 10.dp))
+        Text(
+            text = "${config.widthPx} × ${config.heightPx}",
+            style = if (compact) {
+                MaterialTheme.typography.titleSmall
+            } else {
+                MaterialTheme.typography.titleMedium
+            },
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = "${config.densityDpi} DPI · 点击调整",
+            style = MaterialTheme.typography.labelSmall,
+            color = scheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
 @Composable
-private fun TipFooter() {
+private fun EngineLogsCard(
+    viewModel: MainViewModel,
+    compact: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val logLines = remember(viewModel.logs) {
+        if (viewModel.logs.isBlank()) 0 else viewModel.logs.count { it == '\n' } + 1
+    }
+    DashboardCard(
+        modifier = modifier,
+        padding = if (compact) PaddingValues(12.dp) else PaddingValues(16.dp),
+        onClick = { viewModel.selectTab(MainActivity.TAB_LOGS) },
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(
+                icon = Icons.Rounded.Description,
+                size = if (compact) 28.dp else 32.dp,
+                container = scheme.surfaceContainer,
+                tint = scheme.tertiary,
+            )
+            Spacer(Modifier.width(if (compact) 6.dp else 8.dp))
+            Text(
+                text = "引擎日志",
+                style = MaterialTheme.typography.labelMedium,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+        Spacer(Modifier.height(if (compact) 8.dp else 10.dp))
+        Text(
+            text = shizukuStatusLabel(viewModel.rootlessState),
+            style = if (compact) {
+                MaterialTheme.typography.titleSmall
+            } else {
+                MaterialTheme.typography.titleMedium
+            },
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = "$logLines 行输出 · 点击查看",
+            style = MaterialTheme.typography.labelSmall,
+            color = scheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun MiniCardsRow(viewModel: MainViewModel, compact: Boolean) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 12.dp),
+    ) {
+        WindowParamsCard(
+            viewModel = viewModel,
+            compact = compact,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
+        )
+        EngineLogsCard(
+            viewModel = viewModel,
+            compact = compact,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
+        )
+    }
+}
+
+@Composable
+private fun TipFooter(compact: Boolean) {
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 4.dp),
+            .padding(horizontal = 4.dp, vertical = if (compact) 2.dp else 4.dp),
         verticalAlignment = Alignment.Top,
     ) {
         Icon(
             imageVector = Icons.Rounded.Info,
             contentDescription = null,
             tint = scheme.onSurfaceVariant,
-            modifier = Modifier.size(15.dp),
+            modifier = Modifier.size(if (compact) 14.dp else 15.dp),
         )
         Spacer(Modifier.width(6.dp))
         Text(

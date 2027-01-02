@@ -98,6 +98,8 @@ data class WindowMemory(
     val y: Int,
     val widthPx: Int,
     val heightPx: Int,
+    /** Per-window content scale (VirtualDisplay density). 0 = use the global window config. */
+    val densityDpi: Int = 0,
 )
 
 /** A live (shown or collapsed) root-free window, used by panels and the dashboard. */

@@ -24,7 +24,10 @@ class FloatingActivity : AppCompatActivity() {
             return
         }
         setContentView(R.layout.activity_floating)
-        FloatingWindow(application.applicationContext, intent.getBooleanExtra("isLeft", true))
+        // Toggle: the quick-settings tile, the notification and ASSIST all land here, and repeated
+        // taps close the panel instead of stacking another copy. The sidebar handle calls
+        // FloatingWindow.toggle() directly without starting this Activity.
+        FloatingWindow.toggle(application.applicationContext, intent.getBooleanExtra("isLeft", true))
         finish()
     }
 }

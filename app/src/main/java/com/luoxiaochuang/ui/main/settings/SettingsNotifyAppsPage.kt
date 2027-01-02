@@ -4,16 +4,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -41,86 +38,89 @@ fun NotifyAppsPage(viewModel: MainViewModel, onBack: () -> Unit) {
     val apps = viewModel.apps
     val selectedCount = viewModel.notifyPackages.size
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 0.dp, bottom = 124.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        item {
-            SettingsSubHeader(
-                title = "通知接管应用",
-                onBack = onBack,
-                subtitle = "哪些应用的通知可以唤起小窗",
-            )
-        }
+    SettingsAdaptivePage { layout ->
+        SettingsContentColumn(layout = layout, spacing = layout.rowSpacing) {
+            item {
+                SettingsSubHeader(
+                    title = "通知接管应用",
+                    onBack = onBack,
+                    subtitle = "哪些应用的通知可以唤起小窗",
+                    compact = layout.wide,
+                )
+            }
 
-        item {
-            LuoCard(modifier = Modifier.padding(bottom = 6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(
-                        icon = Icons.Rounded.Notifications,
-                        size = 40.dp,
-                        container = scheme.primaryContainer,
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "已选择 $selectedCount 个应用",
-                            style = MaterialTheme.typography.titleMedium,
+            item {
+                LuoCard(
+                    modifier = Modifier.padding(bottom = if (layout.wide) 4.dp else 6.dp),
+                    padding = layout.cardPaddingValues(),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconBadge(
+                            icon = Icons.Rounded.Notifications,
+                            size = if (layout.wide) 36.dp else 40.dp,
+                            container = scheme.primaryContainer,
                         )
-                        Spacer(Modifier.height(2.dp))
-                        SettingNote("选中的应用收到通知时会打开悬浮小窗；需要先开启通知接管并授予通知使用权。")
+                        Spacer(Modifier.width(if (layout.wide) 10.dp else 12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "已选择 $selectedCount 个应用",
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            SettingNote("选中的应用收到通知时会打开悬浮小窗；需要先开启通知接管并授予通知使用权。")
+                        }
                     }
                 }
             }
-        }
 
-        if (viewModel.appsLoading && apps.isEmpty()) {
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 28.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(22.dp),
-                        strokeWidth = 2.5.dp,
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = "正在读取应用列表…",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant,
+            if (viewModel.appsLoading && apps.isEmpty()) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = if (layout.wide) 20.dp else 28.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(22.dp),
+                            strokeWidth = 2.5.dp,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = "正在读取应用列表…",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            } else if (apps.isEmpty()) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = if (layout.wide) 24.dp else 32.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "没有可以接管的应用",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            } else {
+                items(
+                    items = apps,
+                    key = { app -> "${app.key.packageName}#${app.key.userId}" },
+                ) { app ->
+                    NotifyAppRow(
+                        app = app,
+                        checked = app.key.packageName in viewModel.notifyPackages,
+                        onCheckedChange = { viewModel.toggleNotifyPackage(app.key.packageName) },
+                        compact = layout.wide,
                     )
                 }
-            }
-        } else if (apps.isEmpty()) {
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 32.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "没有可以接管的应用",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = scheme.onSurfaceVariant,
-                    )
-                }
-            }
-        } else {
-            items(
-                items = apps,
-                key = { app -> "${app.key.packageName}#${app.key.userId}" },
-            ) { app ->
-                NotifyAppRow(
-                    app = app,
-                    checked = app.key.packageName in viewModel.notifyPackages,
-                    onCheckedChange = { viewModel.toggleNotifyPackage(app.key.packageName) },
-                )
             }
         }
     }
@@ -131,24 +131,28 @@ private fun NotifyAppRow(
     app: MiniApp,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    compact: Boolean,
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(if (compact) 20.dp else 22.dp))
             .clickable { onCheckedChange(!checked) },
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(if (compact) 20.dp else 22.dp),
         color = if (checked) scheme.primaryContainer.copy(alpha = 0.42f) else scheme.surfaceContainerLow,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(
+                    horizontal = if (compact) 10.dp else 12.dp,
+                    vertical = if (compact) 8.dp else 10.dp,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AppIcon(app = app, size = 44.dp)
-            Spacer(Modifier.width(12.dp))
+            AppIcon(app = app, size = if (compact) 40.dp else 44.dp)
+            Spacer(Modifier.width(if (compact) 10.dp else 12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = app.label,

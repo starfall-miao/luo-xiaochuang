@@ -8,13 +8,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -43,14 +41,17 @@ import com.luoxiaochuang.BuildConfig
 import com.luoxiaochuang.rootless.RootlessState
 import com.luoxiaochuang.ui.components.IconBadge
 import com.luoxiaochuang.ui.components.LuoCard
-import com.luoxiaochuang.ui.components.ScreenHeader
-import com.luoxiaochuang.ui.components.SectionHeader
 import com.luoxiaochuang.ui.main.settings.AboutPage
 import com.luoxiaochuang.ui.main.settings.BackupPage
 import com.luoxiaochuang.ui.main.settings.EnhancementsPage
 import com.luoxiaochuang.ui.main.settings.NotifyAppsPage
 import com.luoxiaochuang.ui.main.settings.PersonalizationPage
 import com.luoxiaochuang.ui.main.settings.SettingEntry
+import com.luoxiaochuang.ui.main.settings.SettingsAdaptivePage
+import com.luoxiaochuang.ui.main.settings.SettingsContentColumn
+import com.luoxiaochuang.ui.main.settings.SettingsLayout
+import com.luoxiaochuang.ui.main.settings.SettingsPageHeader
+import com.luoxiaochuang.ui.main.settings.SettingsSectionHeader
 import com.luoxiaochuang.ui.main.settings.SoftDivider
 import com.luoxiaochuang.ui.main.settings.WindowPage
 
@@ -118,87 +119,100 @@ private fun SettingsHomePage(
     onNavigate: (SettingsPage) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 124.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        item {
-            ScreenHeader(title = "设置", subtitle = "把小窗调成顺手的样子")
-        }
+    SettingsAdaptivePage { layout ->
+        SettingsContentColumn(layout = layout, topPadding = layout.topPadding) {
+            item {
+                SettingsPageHeader(
+                    title = "设置",
+                    subtitle = "把小窗调成顺手的样子",
+                    layout = layout,
+                )
+            }
 
-        item {
-            EngineStatusCard(viewModel = viewModel, onOpenPanel = onOpenPanel)
-        }
+            item {
+                EngineStatusCard(
+                    viewModel = viewModel,
+                    onOpenPanel = onOpenPanel,
+                    layout = layout,
+                )
+            }
 
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHeader(title = "偏好与功能")
-                LuoCard(padding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
-                    SettingEntry(
-                        icon = Icons.Rounded.Palette,
-                        title = "个性化设置",
-                        subtitle = "主题色、深浅色、底部导航、窗口圆角与透明度",
-                        onClick = { onNavigate(SettingsPage.PERSONALIZATION) },
-                    )
-                    SoftDivider()
-                    SettingEntry(
-                        icon = Icons.Rounded.Tune,
-                        title = "增强功能",
-                        subtitle = "全局侧边栏、悬浮球、通知接管、窗口手势与位置记忆",
-                        onClick = { onNavigate(SettingsPage.ENHANCEMENTS) },
-                    )
-                    SoftDivider()
-                    SettingEntry(
-                        icon = Icons.Rounded.Settings,
-                        title = "小窗参数",
-                        subtitle = "尺寸、DPI 与窗口预览",
-                        onClick = { onNavigate(SettingsPage.WINDOW) },
-                    )
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(layout.groupSpacing)) {
+                    SettingsSectionHeader(title = "偏好与功能", layout = layout)
+                    LuoCard(padding = layout.entryCardPadding()) {
+                        SettingEntry(
+                            icon = Icons.Rounded.Palette,
+                            title = "个性化设置",
+                            subtitle = "主题色、深浅色、底部导航、窗口圆角与透明度",
+                            onClick = { onNavigate(SettingsPage.PERSONALIZATION) },
+                        )
+                        SoftDivider()
+                        SettingEntry(
+                            icon = Icons.Rounded.Tune,
+                            title = "增强功能",
+                            subtitle = "全局侧边栏、后台自启、悬浮球、通知接管与窗口手势",
+                            onClick = { onNavigate(SettingsPage.ENHANCEMENTS) },
+                        )
+                        SoftDivider()
+                        SettingEntry(
+                            icon = Icons.Rounded.Settings,
+                            title = "小窗参数",
+                            subtitle = "尺寸、DPI 与窗口预览",
+                            onClick = { onNavigate(SettingsPage.WINDOW) },
+                        )
+                    }
                 }
             }
-        }
 
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHeader(title = "数据与关于")
-                LuoCard(padding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
-                    SettingEntry(
-                        icon = Icons.Rounded.Restore,
-                        title = "备份与恢复",
-                        subtitle = "导出 / 导入设置，或恢复默认",
-                        onClick = { onNavigate(SettingsPage.BACKUP) },
-                    )
-                    SoftDivider()
-                    SettingEntry(
-                        icon = Icons.Rounded.Info,
-                        title = "关于",
-                        subtitle = "版本 ${BuildConfig.VERSION_NAME}、免root 说明与链接",
-                        onClick = { onNavigate(SettingsPage.ABOUT) },
-                    )
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(layout.groupSpacing)) {
+                    SettingsSectionHeader(title = "数据与关于", layout = layout)
+                    LuoCard(padding = layout.entryCardPadding()) {
+                        SettingEntry(
+                            icon = Icons.Rounded.Restore,
+                            title = "备份与恢复",
+                            subtitle = "导出 / 导入设置，或恢复默认",
+                            onClick = { onNavigate(SettingsPage.BACKUP) },
+                        )
+                        SoftDivider()
+                        SettingEntry(
+                            icon = Icons.Rounded.Info,
+                            title = "关于",
+                            subtitle = "版本 ${BuildConfig.VERSION_NAME}、免root 说明与链接",
+                            onClick = { onNavigate(SettingsPage.ABOUT) },
+                        )
+                    }
                 }
             }
-        }
 
-        item {
-            Text(
-                text = "落·小窗 · 基于 Shizuku 的免 root 小窗工具，设置会自动保存。",
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant.copy(alpha = 0.85f),
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp, bottom = 8.dp),
-            )
+            item {
+                Text(
+                    text = "落·小窗 · 基于 Shizuku 的免 root 小窗工具，设置会自动保存。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant.copy(alpha = 0.85f),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp, bottom = if (layout.wide) 4.dp else 8.dp),
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun EngineStatusCard(viewModel: MainViewModel, onOpenPanel: () -> Unit) {
+private fun EngineStatusCard(
+    viewModel: MainViewModel,
+    onOpenPanel: () -> Unit,
+    layout: SettingsLayout,
+) {
     val scheme = MaterialTheme.colorScheme
     val copy = engineCopy(viewModel.rootlessState, viewModel.overlayGranted)
-    LuoCard(color = if (copy.active) scheme.primaryContainer.copy(alpha = 0.72f) else scheme.surfaceContainerLow) {
+    LuoCard(
+        color = if (copy.active) scheme.primaryContainer.copy(alpha = 0.72f) else scheme.surfaceContainerLow,
+        padding = layout.cardPaddingValues(),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBadge(
                 icon = if (copy.active) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,

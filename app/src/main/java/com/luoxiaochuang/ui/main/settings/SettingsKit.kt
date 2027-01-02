@@ -6,13 +6,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,25 +42,198 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.luoxiaochuang.data.WindowAction
 import com.luoxiaochuang.ui.components.IconBadge
+import com.luoxiaochuang.ui.components.ScreenHeader
+import com.luoxiaochuang.ui.components.SectionHeader
 
 /**
  * Shared building blocks for the settings sub pages. These intentionally live outside
  * LuoComponents.kt so the settings redesign can evolve without touching shared components.
  */
 
+/**
+ * Responsive metrics for the settings pages. Phones keep the original spacing, while
+ * tablets (>= 600dp) center the content at a readable width with tighter paddings,
+ * smaller headings and a shorter window preview.
+ */
+data class SettingsLayout(
+    val wide: Boolean,
+    val maxContentWidth: Dp,
+    val horizontalPadding: Dp,
+    val topPadding: Dp,
+    val bottomPadding: Dp,
+    val sectionSpacing: Dp,
+    val groupSpacing: Dp,
+    val rowSpacing: Dp,
+    val cardPadding: Dp,
+    val previewHeight: Dp,
+) {
+    fun cardPaddingValues(): PaddingValues = PaddingValues(cardPadding)
+
+    fun entryCardPadding(): PaddingValues = PaddingValues(
+        horizontal = if (wide) 10.dp else 14.dp,
+        vertical = if (wide) 2.dp else 4.dp,
+    )
+
+    fun actionCardPadding(): PaddingValues = PaddingValues(
+        horizontal = cardPadding,
+        vertical = if (wide) 4.dp else 6.dp,
+    )
+}
+
+private val PhoneSettingsLayout = SettingsLayout(
+    wide = false,
+    maxContentWidth = 760.dp,
+    horizontalPadding = 20.dp,
+    topPadding = 8.dp,
+    bottomPadding = 124.dp,
+    sectionSpacing = 18.dp,
+    groupSpacing = 10.dp,
+    rowSpacing = 8.dp,
+    cardPadding = 18.dp,
+    previewHeight = 176.dp,
+)
+
+private val WideSettingsLayout = SettingsLayout(
+    wide = true,
+    maxContentWidth = 760.dp,
+    horizontalPadding = 16.dp,
+    topPadding = 4.dp,
+    bottomPadding = 104.dp,
+    sectionSpacing = 14.dp,
+    groupSpacing = 8.dp,
+    rowSpacing = 6.dp,
+    cardPadding = 14.dp,
+    previewHeight = 140.dp,
+)
+
+@Composable
+fun rememberSettingsLayout(): SettingsLayout {
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
+    return if (wide) WideSettingsLayout else PhoneSettingsLayout
+}
+
+/**
+ * Centers the page content and limits it to [SettingsLayout.maxContentWidth] on tablets.
+ * The page background still spans the whole window.
+ */
+@Composable
+fun SettingsAdaptivePage(content: @Composable (SettingsLayout) -> Unit) {
+    val layout = rememberSettingsLayout()
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        content(layout)
+    }
+}
+
+/** Scrollable, width-limited column shared by the settings home and every sub page. */
+@Composable
+fun SettingsContentColumn(
+    layout: SettingsLayout,
+    topPadding: Dp = 0.dp,
+    spacing: Dp = layout.sectionSpacing,
+    content: LazyListScope.() -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier
+            .widthIn(max = layout.maxContentWidth)
+            .fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = layout.horizontalPadding,
+            end = layout.horizontalPadding,
+            top = topPadding,
+            bottom = layout.bottomPadding,
+        ),
+        verticalArrangement = Arrangement.spacedBy(spacing),
+        content = content,
+    )
+}
+
+/** Home header: the shared ScreenHeader on phones, a denser variant on tablets. */
+@Composable
+fun SettingsPageHeader(
+    title: String,
+    subtitle: String,
+    layout: SettingsLayout,
+) {
+    if (!layout.wide) {
+        ScreenHeader(title = title, subtitle = subtitle)
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Spacer(Modifier.size(2.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** Section title: the shared SectionHeader on phones, a denser variant on tablets. */
+@Composable
+fun SettingsSectionHeader(
+    title: String,
+    layout: SettingsLayout,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    if (!layout.wide) {
+        SectionHeader(title = title, actionLabel = actionLabel, onAction = onAction)
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f),
+            )
+            if (actionLabel != null && onAction != null) {
+                TextButton(onClick = onAction) {
+                    Text(
+                        text = actionLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun SettingsSubHeader(
     title: String,
     onBack: () -> Unit,
     subtitle: String? = null,
+    compact: Boolean = false,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 4.dp),
+            .padding(top = if (compact) 0.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack) {
@@ -72,14 +250,23 @@ fun SettingsSubHeader(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineMedium,
+                style = if (compact) {
+                    MaterialTheme.typography.titleLarge
+                } else {
+                    MaterialTheme.typography.headlineMedium
+                },
+                fontWeight = if (compact) FontWeight.SemiBold else FontWeight.Normal,
                 color = MaterialTheme.colorScheme.onBackground,
             )
             if (!subtitle.isNullOrBlank()) {
-                Spacer(Modifier.size(3.dp))
+                Spacer(Modifier.size(if (compact) 1.dp else 3.dp))
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = if (compact) {
+                        MaterialTheme.typography.bodySmall
+                    } else {
+                        MaterialTheme.typography.bodyMedium
+                    },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

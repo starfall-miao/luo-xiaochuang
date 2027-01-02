@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,8 +15,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -48,6 +51,7 @@ import com.luoxiaochuang.data.AppKey
 import com.luoxiaochuang.data.MiniApp
 import com.luoxiaochuang.ui.components.AppIcon
 import com.luoxiaochuang.ui.components.IconBadge
+import com.luoxiaochuang.ui.components.LuoBreakpoints
 import com.luoxiaochuang.ui.components.LuoCircleButton
 import com.luoxiaochuang.ui.components.PillButton
 import com.luoxiaochuang.ui.components.ScreenHeader
@@ -55,8 +59,9 @@ import com.luoxiaochuang.ui.components.SegmentedControl
 import com.luoxiaochuang.ui.components.TogglePill
 
 /**
- * FlClash-style app library: big title, borderless filled search field, a
- * capsule filter and rounded app cards. Tapping an already-added card opens the
+ * FlClash-style app library. Phones keep the single-column list; tablets get a
+ * centred, width-limited column with tighter rows, and wide screens (>= 840dp)
+ * lay the app cards out in two columns. Tapping an already-added card opens the
  * app in a freeform window; the trailing pill adds or removes it.
  */
 @Composable
@@ -79,164 +84,211 @@ fun AppsScreen(viewModel: MainViewModel) {
             matchesQuery && matchesFilter
         }
     }
+    val filterOptions = listOf("全部 ${apps.size}", "已加入 $selectedCount")
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 20.dp),
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter,
     ) {
-        ScreenHeader(
-            title = "应用库",
-            subtitle = "挑选愿意放进小窗的应用 · 已加入 $selectedCount 个",
-            trailing = {
-                LuoCircleButton(
-                    icon = Icons.Rounded.Refresh,
-                    contentDescription = "刷新应用列表",
-                    onClick = { viewModel.loadApps() },
-                    enabled = !viewModel.appsLoading,
-                )
-            },
-        )
+        val expanded = maxWidth >= LuoBreakpoints.EXPANDED_MIN_WIDTH_DP.dp
+        val tablet = maxWidth >= LuoBreakpoints.MEDIUM_MIN_WIDTH_DP.dp
+        val contentModifier = when {
+            expanded -> Modifier
+                .widthIn(max = LuoBreakpoints.APPS_MAX_WIDTH_DP.dp)
+                .fillMaxSize()
+            tablet -> Modifier
+                .widthIn(max = LuoBreakpoints.APPS_MEDIUM_MAX_WIDTH_DP.dp)
+                .fillMaxSize()
+            else -> Modifier.fillMaxSize()
+        }
 
-        Spacer(Modifier.height(14.dp))
-
-        AppSearchField(
-            query = query,
-            onQueryChange = { query = it },
-        )
-
-        Spacer(Modifier.height(10.dp))
-
-        SegmentedControl(
-            options = listOf("全部 ${apps.size}", "已加入 $selectedCount"),
-            selectedIndex = if (onlySelected) 1 else 0,
-            onSelected = { onlySelected = it == 1 },
-        )
-
-        Spacer(Modifier.height(10.dp))
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            modifier = contentModifier.padding(horizontal = if (tablet) 24.dp else 20.dp),
         ) {
-            Text(
-                text = "共 ${filtered.size} 个应用",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
+            ScreenHeader(
+                title = "应用库",
+                subtitle = "挑选愿意放进小窗的应用 · 已加入 $selectedCount 个",
+                trailing = {
+                    LuoCircleButton(
+                        icon = Icons.Rounded.Refresh,
+                        contentDescription = "刷新应用列表",
+                        onClick = { viewModel.loadApps() },
+                        enabled = !viewModel.appsLoading,
+                        size = if (tablet) 38.dp else 44.dp,
+                    )
+                },
             )
-            Text(
-                text = "点击已加入卡片直接打开小窗",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
 
-        Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(if (tablet) 10.dp else 14.dp))
 
-        val emptyTitle: String
-        val emptyBody: String
-        val emptyActionLabel: String?
-        val emptyAction: (() -> Unit)?
-        when {
-            trimmedQuery.isNotEmpty() -> {
-                emptyTitle = "没有找到匹配的应用"
-                emptyBody = "换个关键词试试，或检查输入是否完整。"
-                emptyActionLabel = "清空搜索"
-                emptyAction = { query = "" }
-            }
-            onlySelected -> {
-                emptyTitle = "还没有快捷应用"
-                emptyBody = "在全部应用里点「加入」，常用应用就会出现在首页。"
-                emptyActionLabel = "查看全部"
-                emptyAction = { onlySelected = false }
-            }
-            else -> {
-                emptyTitle = "没有可启动的应用"
-                emptyBody = "请确认设备中已经安装了可以从桌面启动的应用。"
-                emptyActionLabel = null
-                emptyAction = null
-            }
-        }
-
-        when {
-            viewModel.appsLoading -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentAlignment = Alignment.Center,
+            if (maxWidth >= LuoBreakpoints.TABLET_INLINE_MIN_WIDTH_DP.dp) {
+                // Tablets put the search field and the filter side by side so
+                // neither one stretches across the whole content column.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator(modifier = Modifier.size(30.dp), strokeWidth = 3.dp)
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            text = "正在整理应用列表…",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    AppSearchField(
+                        query = query,
+                        onQueryChange = { query = it },
+                        compact = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    SegmentedControl(
+                        options = filterOptions,
+                        selectedIndex = if (onlySelected) 1 else 0,
+                        onSelected = { onlySelected = it == 1 },
+                        modifier = Modifier.width(320.dp),
+                    )
+                }
+            } else {
+                AppSearchField(
+                    query = query,
+                    onQueryChange = { query = it },
+                )
+                Spacer(Modifier.height(10.dp))
+                SegmentedControl(
+                    options = filterOptions,
+                    selectedIndex = if (onlySelected) 1 else 0,
+                    onSelected = { onlySelected = it == 1 },
+                )
+            }
+
+            Spacer(Modifier.height(if (tablet) 8.dp else 10.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "共 ${filtered.size} 个应用",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                )
+                Text(
+                    text = "点击已加入卡片直接打开小窗",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Spacer(Modifier.height(if (tablet) 4.dp else 6.dp))
+
+            val emptyTitle: String
+            val emptyBody: String
+            val emptyActionLabel: String?
+            val emptyAction: (() -> Unit)?
+            when {
+                trimmedQuery.isNotEmpty() -> {
+                    emptyTitle = "没有找到匹配的应用"
+                    emptyBody = "换个关键词试试，或检查输入是否完整。"
+                    emptyActionLabel = "清空搜索"
+                    emptyAction = { query = "" }
+                }
+                onlySelected -> {
+                    emptyTitle = "还没有快捷应用"
+                    emptyBody = "在全部应用里点「加入」，常用应用就会出现在首页。"
+                    emptyActionLabel = "查看全部"
+                    emptyAction = { onlySelected = false }
+                }
+                else -> {
+                    emptyTitle = "没有可启动的应用"
+                    emptyBody = "请确认设备中已经安装了可以从桌面启动的应用。"
+                    emptyActionLabel = null
+                    emptyAction = null
                 }
             }
-            filtered.isEmpty() -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
+
+            when {
+                viewModel.appsLoading -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        IconBadge(
-                            icon = Icons.Rounded.SearchOff,
-                            size = 54.dp,
-                            container = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(14.dp))
-                        Text(emptyTitle, style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = emptyBody,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        if (emptyActionLabel != null && emptyAction != null) {
-                            Spacer(Modifier.height(10.dp))
-                            PillButton(
-                                text = emptyActionLabel,
-                                onClick = emptyAction,
-                                tonal = true,
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(if (tablet) 26.dp else 30.dp),
+                                strokeWidth = 3.dp,
+                            )
+                            Spacer(Modifier.height(if (tablet) 10.dp else 12.dp))
+                            Text(
+                                text = "正在整理应用列表…",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
                 }
-            }
-            else -> {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentPadding = PaddingValues(top = 2.dp, bottom = 120.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(
-                        items = filtered,
-                        key = { "${it.key.packageName}#${it.key.userId}#${it.key.activityName}" },
-                    ) { app ->
-                        AppRow(
-                            app = app,
-                            selected = app.key in selectedKeys,
-                            onToggle = { viewModel.toggleApp(app) },
-                            onOpen = { viewModel.openApp(app) },
-                        )
+                filtered.isEmpty() -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(
+                                horizontal = 24.dp,
+                                vertical = if (tablet) 16.dp else 20.dp,
+                            ),
+                        ) {
+                            IconBadge(
+                                icon = Icons.Rounded.SearchOff,
+                                size = if (tablet) 48.dp else 54.dp,
+                                container = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(if (tablet) 10.dp else 14.dp))
+                            Text(emptyTitle, style = MaterialTheme.typography.titleMedium)
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = emptyBody,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (emptyActionLabel != null && emptyAction != null) {
+                                Spacer(Modifier.height(if (tablet) 8.dp else 10.dp))
+                                PillButton(
+                                    text = emptyActionLabel,
+                                    onClick = emptyAction,
+                                    tonal = true,
+                                )
+                            }
+                        }
+                    }
+                }
+                else -> {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(if (expanded) 2 else 1),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentPadding = PaddingValues(top = 2.dp, bottom = 120.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (tablet) 10.dp else 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (tablet) 6.dp else 8.dp),
+                    ) {
+                        items(
+                            items = filtered,
+                            key = { "${it.key.packageName}#${it.key.userId}#${it.key.activityName}" },
+                        ) { app ->
+                            AppRow(
+                                app = app,
+                                selected = app.key in selectedKeys,
+                                compact = tablet,
+                                onToggle = { viewModel.toggleApp(app) },
+                                onOpen = { viewModel.openApp(app) },
+                            )
+                        }
                     }
                 }
             }
@@ -245,12 +297,17 @@ fun AppsScreen(viewModel: MainViewModel) {
 }
 
 @Composable
-private fun AppSearchField(query: String, onQueryChange: (String) -> Unit) {
+private fun AppSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    compact: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
     val scheme = MaterialTheme.colorScheme
     TextField(
         value = query,
         onValueChange = onQueryChange,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         placeholder = {
             Text(
                 text = "搜索应用或包名",
@@ -263,6 +320,7 @@ private fun AppSearchField(query: String, onQueryChange: (String) -> Unit) {
                 imageVector = Icons.Rounded.Search,
                 contentDescription = null,
                 tint = scheme.onSurfaceVariant,
+                modifier = Modifier.size(if (compact) 20.dp else 24.dp),
             )
         },
         trailingIcon = {
@@ -272,12 +330,13 @@ private fun AppSearchField(query: String, onQueryChange: (String) -> Unit) {
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "清空搜索",
                         tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(if (compact) 20.dp else 24.dp),
                     )
                 }
             }
         },
         singleLine = true,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(if (compact) 18.dp else 20.dp),
         textStyle = MaterialTheme.typography.bodyMedium,
         colors = TextFieldDefaults.colors(
             focusedContainerColor = scheme.surfaceContainerLow,
@@ -303,6 +362,7 @@ private fun AppSearchField(query: String, onQueryChange: (String) -> Unit) {
 private fun AppRow(
     app: MiniApp,
     selected: Boolean,
+    compact: Boolean,
     onToggle: () -> Unit,
     onOpen: () -> Unit,
 ) {
@@ -314,7 +374,7 @@ private fun AppRow(
     }
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(if (compact) 20.dp else 22.dp),
         color = container,
         border = BorderStroke(
             1.dp,
@@ -329,22 +389,33 @@ private fun AppRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable { if (selected) onOpen() else onToggle() }
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(
+                    horizontal = if (compact) 10.dp else 12.dp,
+                    vertical = if (compact) 8.dp else 10.dp,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AppIcon(app = app, size = 46.dp)
-            Spacer(Modifier.width(12.dp))
+            AppIcon(app = app, size = if (compact) 40.dp else 46.dp)
+            Spacer(Modifier.width(if (compact) 10.dp else 12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = app.label,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = if (compact) {
+                        MaterialTheme.typography.titleSmall
+                    } else {
+                        MaterialTheme.typography.titleMedium
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = if (selected) "点击打开免root 小窗" else app.key.packageName,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = if (compact) {
+                        MaterialTheme.typography.labelSmall
+                    } else {
+                        MaterialTheme.typography.bodySmall
+                    },
                     color = if (selected) scheme.primary else scheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -354,7 +425,7 @@ private fun AppRow(
             if (selected) {
                 Surface(
                     onClick = onOpen,
-                    modifier = Modifier.size(34.dp),
+                    modifier = Modifier.size(if (compact) 30.dp else 34.dp),
                     shape = CircleShape,
                     color = scheme.primary,
                     contentColor = scheme.onPrimary,
@@ -366,7 +437,7 @@ private fun AppRow(
                         Icon(
                             imageVector = Icons.Rounded.OpenInNew,
                             contentDescription = "打开 ${app.label}",
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(if (compact) 15.dp else 16.dp),
                         )
                     }
                 }

@@ -17,3 +17,8 @@ local.properties
 .dsh-meow/
 /ci-output/
 .kotlin/
+
+# Release signing material is never committed
+keystore.properties
+*.jks
+*.keystore

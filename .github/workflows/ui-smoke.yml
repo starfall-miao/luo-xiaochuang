@@ -101,6 +101,22 @@ jobs:
             sleep 6
             adb exec-out screencap -p > docs/screenshots/05-home-dark.png
 
+            # Tablet layout check: 1600x2560 at 320dpi => 800dp wide window.
+            adb shell cmd uimode night no
+            adb shell wm size 1600x2560
+            adb shell wm density 320
+            sleep 2
+            adb shell am force-stop com.luoxiaochuang || true
+            adb shell am start -W -n com.luoxiaochuang/.ui.main.MainActivity
+            sleep 7
+            adb exec-out screencap -p > docs/screenshots/08-home-tablet.png
+            adb shell am start -W -f 0x24000000 -n com.luoxiaochuang/.ui.main.MainActivity --ei open_tab 1
+            sleep 4
+            adb exec-out screencap -p > docs/screenshots/09-apps-tablet.png
+            adb shell am start -W -f 0x24000000 -n com.luoxiaochuang/.ui.main.MainActivity --ei open_tab 3
+            sleep 4
+            adb exec-out screencap -p > docs/screenshots/10-settings-tablet.png
+
             adb logcat -d -v brief > docs/screenshots/logcat.txt
             ! grep -qE 'FATAL EXCEPTION|Process: com\.luoxiaochuang.*has died' docs/screenshots/logcat.txt
 
