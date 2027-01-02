@@ -42,9 +42,15 @@
 | --- | --- | --- | --- |
 | ![概览](docs/screenshots/01-home.png) | ![应用库](docs/screenshots/02-apps.png) | ![设置](docs/screenshots/03-settings.png) | ![日志](docs/screenshots/04-logs.png) |
 
+| 个性化设置 | 增强功能 |
+| --- | --- |
+| ![个性化设置](docs/screenshots/06-personalization.png) | ![增强功能](docs/screenshots/07-enhancements.png) |
+
 <p align="center">
   <img src="docs/screenshots/05-home-dark.png" width="280" alt="深色模式概览" />
 </p>
+
+> 截图来自 Android 14 模拟器的 UI Smoke（Shizuku 未安装状态），用于验证界面与子页导航；小窗相关能力需要在已启动 Shizuku 的真机上体验。
 
 ## 安装
 
